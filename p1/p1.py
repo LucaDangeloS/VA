@@ -6,22 +6,43 @@ import matplotlib.pyplot as plt
 
 GRAYSCALE_RANGE = 256
 
+### Apartados 3.1
+# Adjust Intensity
 def adjustIntensity(inImage, inRange=[], outRange=[0, 1]):
     if ((inRange and len(inRange) != 2) or (len(outRange) != 2)):
         raise ValueError();
 
+    curr_min = np.min(inImage)
+    curr_max = np.max(inImage)
+
     if (not inRange):
-        inRange = [np.min(inImage), np.max(inImage)]
+        inRange = [curr_min, curr_max]
 
     outImage = np.zeros(inImage.shape)
-    for row in inImage:
-        for pixel in row:
-            # TODO: Fix this
-            pixel = (pixel - inRange[0]) * (outRange[1] - outRange[0]) / (inRange[1] - inRange[0]) + outRange[0]
+    for index_1, row in enumerate(inImage):
+        for index_2, pixel in enumerate(row):
+            pixel_relative = (pixel - curr_min) / (curr_max - curr_min)
+            outImage[index_1][index_2] = ((pixel_relative * (outRange[1] - outRange[0])) + outRange[0]) * (GRAYSCALE_RANGE - 1)
+
+    return outImage
+
+# Equalize intensity
+def equalizeIntensity(inImage, nbins=256):
+    hist = build_histogram(inImage, nbins)
+    accum_hist = np.cumsum(hist)
+    outImage = np.zeros(inImage.shape)
+
+    cdf_normalized = accum_hist * (nbins - 1)
+    
+    for index_1, row in enumerate(inImage):
+        for index_2, pixel in enumerate(row):
+            # TODO: Fix
+            outImage[index_1][index_2] = accum_hist[index_2] * (nbins - 1)
 
     return outImage
 
 
+##########################################################################
 def read_image_gray(filename):
     return cv2.imread(filename, cv2.IMREAD_GRAYSCALE)
 
@@ -41,8 +62,6 @@ def build_histogram(image, bins):
     
     return bins_array
 
-# def build_histogram(image, bins):
-#     return np.histogram(image, bins=bins, range=(0,1))
 
 ##### Auxiliary methods #####
 
@@ -59,10 +78,20 @@ def compare_images(pre_image, post_image):
 
 if __name__ == '__main__':
     bins = int(sys.argv[2])
-    
     image = read_image_gray(sys.argv[1])
-    hist = build_histogram(image, bins=bins)
 
-    outImage = adjustIntensity(image, inRange=[0, 255], outRange=[0, 1])
-    plot_histogram(hist, bins=bins)
-    # compare_images(image, outImage)
+    outImage = image
+
+    for i in range(len(sys.argv) - 2):
+        match sys.argv[i + 2]:
+            case 'adjust':
+                outImage = adjustIntensity(outImage, inRange=[0, 255], outRange=[0, 1])
+            case 'histogram':
+                hist = build_histogram(outImage, bins=bins)
+                plot_histogram(hist, bins=bins)
+            case 'equalize':
+                outImage = equalizeIntensity(outImage, nbins=bins)
+            case 'compare':
+                compare_images(image, outImage)
+            case _:
+                pass
