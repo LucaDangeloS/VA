@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+from cgi import print_environ
 import numpy as np
 import cv2
 import sys
@@ -22,29 +23,30 @@ def adjustIntensity(inImage, inRange=[], outRange=[0, 1]):
     for index_1, row in enumerate(inImage):
         for index_2, pixel in enumerate(row):
             pixel_relative = (pixel - curr_min) / (curr_max - curr_min)
-            outImage[index_1][index_2] = ((pixel_relative * (outRange[1] - outRange[0])) + outRange[0]) * (GRAYSCALE_RANGE - 1)
+            outImage[index_1][index_2] = (pixel_relative * (outRange[1] - outRange[0])) + outRange[0]
 
     return outImage
 
 # Equalize intensity
 def equalizeIntensity(inImage, nbins=256):
     hist = build_histogram(inImage, nbins)
+    bin_range = GRAYSCALE_RANGE / nbins
+    res = inImage.shape[0] * inImage.shape[1]
     accum_hist = np.cumsum(hist)
-    outImage = np.zeros(inImage.shape)
+    outImage = np.zeros(inImage.shape, dtype=float)
+    # Normalize 
 
-    cdf_normalized = accum_hist * (nbins - 1)
     
     for index_1, row in enumerate(inImage):
         for index_2, pixel in enumerate(row):
-            # TODO: Fix
-            outImage[index_1][index_2] = accum_hist[index_2] * (nbins - 1)
-
+            outImage[index_1][index_2] = accum_hist[int(pixel / bin_range)] / res
+    print(outImage)
     return outImage
 
 
 ##########################################################################
 def read_image_gray(filename):
-    return cv2.imread(filename, cv2.IMREAD_GRAYSCALE)
+    return np.divide(cv2.imread(filename, cv2.IMREAD_GRAYSCALE), 255.0)
 
 def build_histogram(image, bins):
     bin_range = GRAYSCALE_RANGE / bins
@@ -54,7 +56,7 @@ def build_histogram(image, bins):
     for row in image:
         for pixel in row:
             resolution += 1
-            curr_bin = int(pixel / bin_range)
+            curr_bin = int(pixel*255 / bin_range)
             bins_array[curr_bin] += 1
 
     for row in range(len(bins_array)):
@@ -70,10 +72,15 @@ def plot_histogram(histogram, bins):
     plt.show()
 
 def compare_images(pre_image, post_image):
+
     plt.subplot(121), plt.imshow(pre_image, cmap='gray')
     plt.title('Pre'), plt.xticks([]), plt.yticks([])
     plt.subplot(122), plt.imshow(post_image, cmap='gray')
     plt.title('Post'), plt.xticks([]), plt.yticks([])
+    plt.show()
+
+def show_image(image):
+    plt.imshow(image, cmap='gray')
     plt.show()
 
 if __name__ == '__main__':
