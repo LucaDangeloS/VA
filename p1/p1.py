@@ -65,8 +65,8 @@ def equalizeIntensity(inImage, nbins=256):
 
 def mean_kernel(inImage, kernel, row, col):
     window = inImage[row:row+len(kernel), col:col+len(kernel)]
-    mean = kernel.sum()
-    return np.divide(np.multiply(window, kernel).sum(), mean)
+    kernelSum = kernel.sum()
+    return np.divide(np.multiply(window, kernel).sum(), kernelSum)
 
 
 def filterImage(inImage, kernel):
@@ -80,6 +80,15 @@ def filterImage(inImage, kernel):
         for index_2, pixel in enumerate(row):
             outImage[index_1][index_2] = mean_kernel(expanded_image, np_kernel, index_1, index_2)
     return outImage
+
+def gaussKernel1D(sigma):
+    kernel_limits = 3*sigma
+    N = 2*(kernel_limits) + 1
+    kernel = np.zeros(N)
+    for index in range(-kernel_limits, kernel_limits + 1):
+        # Fix
+        kernel[index] = np.exp(-((index - N/2)**2) / (2*sigma**2))
+    return kernel
 
 ########################### Auxiliary Functions ###########################
 # Expands image by x pixels on each direction by cloning the border
@@ -195,10 +204,15 @@ if __name__ == '__main__':
             case 'show':
                 show_image(outImage)
             case 'expand':
-                outImage = expandImage(outImage, sys.argv[j + 1])
+                outImage = expandImage(outImage, int(sys.argv[j + 1]))
             case 'filterimage':
                 outImage = filterImage(outImage, kernel5)
-
+            case 'gausskernel1d':
+                sigma = int(sys.argv[j + 1])
+                kernel = gaussKernel1D(int(sys.argv[j + 1]))
+                print(kernel, kernel[kernel.size//2], kernel.size)
+                plt.plot(np.arange(-sigma*3, sigma*3+1), kernel)
+                plt.show()
             # Compare with library functions
             case 'check_equalize':
                 compare_images(outImage, compare_equalize_hist(sys.argv[1]))
