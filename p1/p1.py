@@ -1,5 +1,8 @@
 #!/usr/bin/python3
 from cgi import print_environ
+from copy import copy
+import math
+from turtle import reset
 import numpy as np
 import cv2
 import sys
@@ -7,14 +10,14 @@ import matplotlib.pyplot as plt
 
 GRAYSCALE_RANGE = 256
 
-### Apartados 3.1
+### Apartados 3.1 ###
 # Adjust Intensity
 def adjustIntensity(inImage, inRange=[], outRange=[0, 1]):
     if ((inRange and len(inRange) != 2) or (len(outRange) != 2)):
         raise ValueError();
 
-    curr_min = np.min(inImage)
-    curr_max = np.max(inImage)
+    curr_min = inImage.min()
+    curr_max = inImage.max()
 
     if (not inRange):
         inRange = [curr_min, curr_max]
@@ -31,68 +34,157 @@ def adjustIntensity(inImage, inRange=[], outRange=[0, 1]):
 def equalizeIntensity(inImage, nbins=256):
     hist = build_histogram(inImage, nbins)
     bin_range = GRAYSCALE_RANGE / nbins
-    res = inImage.shape[0] * inImage.shape[1]
-    accum_hist = np.cumsum(hist)
     outImage = np.zeros(inImage.shape, dtype=float)
-    # Normalize 
-
     
+    n_accum_hist = hist.cumsum()
+    interval = n_accum_hist.max() - n_accum_hist.min()
+    n_accum_hist = (n_accum_hist - n_accum_hist.min()) / interval
+
+    n_accum_hist = (n_accum_hist / n_accum_hist.max()) * (nbins - 1)
+    
+
+
+    # Normalize accumulative history [0, 255]
+    # Adjust gray levels in image first?
+    plt.plot(hist / hist.max())
+    plt.plot(n_accum_hist)
+    plt.show()
     for index_1, row in enumerate(inImage):
         for index_2, pixel in enumerate(row):
-            outImage[index_1][index_2] = accum_hist[int(pixel / bin_range)] / res
-    print(outImage)
+            curr_bin = int((pixel*255 / bin_range))
+            outImage[index_1][index_2] = bin_array[curr_bin]
+
+    hist = build_histogram(outImage, nbins)
+    plt.plot(hist / hist.max())
+    n_accum_hist = hist.cumsum()
+    plt.plot(n_accum_hist / n_accum_hist.max())
+    plt.show()
     return outImage
 
+### Apartados 3.2 ###
 
-##########################################################################
+def mean_kernel(inImage, kernel, row, col):
+    window = inImage[row:row+len(kernel), col:col+len(kernel)]
+    mean = kernel.sum()
+    return np.divide(np.multiply(window, kernel).sum(), mean)
+
+
+def filterImage(inImage, kernel):
+    np_kernel = np.matrix(kernel)
+    outImage = np.zeros(inImage.shape)
+    kernel_size = (len(kernel) - 1 if (len(kernel) % 2 != 0) else len(kernel)) / 2
+    # Later handle even sized kernels...
+    expanded_image = expandImage(inImage, int(kernel_size))
+
+    for index_1, row in enumerate(inImage):
+        for index_2, pixel in enumerate(row):
+            outImage[index_1][index_2] = mean_kernel(expanded_image, np_kernel, index_1, index_2)
+    return outImage
+
+########################### Auxiliary Functions ###########################
+# Expands image by x pixels on each direction by cloning the border
+def expandImage(inImage, pixels):
+    outImage = np.zeros((len(inImage) + pixels*2, len(inImage[0]) + pixels*2))
+    for index_1, row in enumerate(inImage):
+        for index_2, pixel in enumerate(row):
+            outImage[index_1 + pixels][index_2 + pixels] = pixel
+    copyRow_top = inImage[0][0:-1]
+    copyRow_bottom = inImage[-1][0:-1]
+    
+    # Copy top and bottom rows
+    for index in range(pixels):
+        outImage[index][pixels:-pixels-1] = copyRow_top
+        outImage[-index - 1][pixels:-pixels-1] = copyRow_bottom
+    
+    t_inImage = inImage.transpose()
+    copyCol_top = t_inImage[0][0:-1]
+    copyCol_bottom = t_inImage[-1][0:-1]
+    outImage = outImage.transpose()
+    
+    # Copy side columns
+    for index in range(pixels):
+        outImage[index][pixels:-pixels-1] = copyCol_top
+        outImage[-index - 1][pixels:-pixels-1] = copyCol_bottom
+
+    # Copy corners
+    for index_1 in range(pixels+1):
+        for index_2 in range(pixels+1):
+            outImage[index_1][index_2] = inImage[0][0]
+            outImage[index_1][-index_2 - 1] = inImage[0][-1]
+            outImage[-index_1 - 1][index_2] = inImage[-1][0]
+            outImage[-index_1 - 1][-index_2 - 1] = inImage[-1][-1]
+
+    return outImage.transpose()
+
 def read_image_gray(filename):
     return np.divide(cv2.imread(filename, cv2.IMREAD_GRAYSCALE), 255.0)
 
 def build_histogram(image, bins):
     bin_range = GRAYSCALE_RANGE / bins
-    resolution = 0
-    bins_array = np.asfarray(np.arange(bins))
+    bins_array = np.asfarray(np.zeros(bins))
 
     for row in image:
         for pixel in row:
-            resolution += 1
             curr_bin = int(pixel*255 / bin_range)
             bins_array[curr_bin] += 1
 
-    for row in range(len(bins_array)):
-        bins_array[row] = bins_array[row] / resolution
-    
     return bins_array
-
-
-##### Auxiliary methods #####
 
 def plot_histogram(histogram, bins):
     plt.bar(np.arange(bins), histogram)
     plt.show()
 
 def compare_images(pre_image, post_image):
-
-    plt.subplot(121), plt.imshow(pre_image, cmap='gray')
-    plt.title('Pre'), plt.xticks([]), plt.yticks([])
-    plt.subplot(122), plt.imshow(post_image, cmap='gray')
-    plt.title('Post'), plt.xticks([]), plt.yticks([])
+    plt.subplot(121)
+    plt.imshow(pre_image, cmap='gray', vmin=0, vmax=1)
+    plt.title('Pre')
+    plt.xticks([])
+    plt.yticks([])
+    plt.subplot(122)
+    plt.imshow(post_image, cmap='gray', vmin=0, vmax=1)
+    plt.title('Post')
+    plt.xticks([])
+    plt.yticks([])
     plt.show()
 
 def show_image(image):
-    plt.imshow(image, cmap='gray')
+    plt.imshow(image, cmap='gray', vmin=0, vmax=1)
     plt.show()
 
+##### Methods for checking if functions were done correctly #####
+
+def compare_equalize_hist(filename):
+    return np.divide(cv2.equalizeHist(cv2.imread(filename, cv2.IMREAD_GRAYSCALE)), 255.0)
+
+#################################################################
+
+##### Main #####
+
 if __name__ == '__main__':
-    bins = int(sys.argv[2])
     image = read_image_gray(sys.argv[1])
 
-    outImage = image
+    try:
+        bins = int(sys.argv[2])
+        args_displc = 2
+    except:
+        bins = GRAYSCALE_RANGE
+        args_displc = 1
 
-    for i in range(len(sys.argv) - 2):
-        match sys.argv[i + 2]:
+    outImage = image
+    kernel3 = [ [1, 2, 1], 
+                [2, 3, 2],
+                [1, 2, 1] ]
+    kernel5 = [ [1, 1, 2, 1, 2], 
+                [1, 1, 3, 1, 1], 
+                [2, 3, 9, 3, 1],
+                [1, 1, 3, 1, 1],
+                [1, 1, 2, 1, 1] ]
+
+    for i in range(len(sys.argv) - args_displc):
+        j = i + args_displc
+        match sys.argv[j].lower():
             case 'adjust':
-                outImage = adjustIntensity(outImage, inRange=[0, 255], outRange=[0, 1])
+                outImage = adjustIntensity(outImage, inRange=[], outRange=[0, 1])
             case 'histogram':
                 hist = build_histogram(outImage, bins=bins)
                 plot_histogram(hist, bins=bins)
@@ -100,5 +192,18 @@ if __name__ == '__main__':
                 outImage = equalizeIntensity(outImage, nbins=bins)
             case 'compare':
                 compare_images(image, outImage)
+            case 'show':
+                show_image(outImage)
+            case 'expand':
+                outImage = expandImage(outImage, sys.argv[j + 1])
+            case 'filterimage':
+                outImage = filterImage(outImage, kernel5)
+
+            # Compare with library functions
+            case 'check_equalize':
+                compare_images(outImage, compare_equalize_hist(sys.argv[1]))
+            case 'check_histogram':
+                hist = build_histogram(compare_equalize_hist(sys.argv[1]), bins=bins)
+                plot_histogram(hist, bins=bins)
             case _:
                 pass
