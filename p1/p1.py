@@ -86,17 +86,17 @@ def gaussianFilter(inImage, sigma):
     kernel = gaussKernel1D(sigma)
     outImage = apply_1d_kernel(inImage, kernel)
     outImage = apply_1d_kernel(outImage.T, kernel)
-    return outImage
+    return outImage.T
 
 
 def medianFilter(inImage, filterSize):
     outImage = np.zeros(inImage.shape)
     offset = filterSize // 2
-    expandedImage = expandImage(inImage, offset)
+    expandedImage = (expandImage(inImage, offset) * 255).astype(int)
     for i1, row in enumerate(inImage):
         for i2 in range(len(row)):
             outImage[i1][i2] = np.median(expandedImage[i1:i1+filterSize, i2:i2+filterSize])
-    return outImage
+    return np.divide(outImage, 255.0)
 
 ###########################################################################
 ########################### Auxiliary Functions ###########################
