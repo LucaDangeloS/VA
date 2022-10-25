@@ -88,6 +88,16 @@ def gaussianFilter(inImage, sigma):
     outImage = apply_1d_kernel(outImage.T, kernel)
     return outImage
 
+
+def medianFilter(inImage, filterSize):
+    outImage = np.zeros(inImage.shape)
+    offset = filterSize // 2
+    expandedImage = expandImage(inImage, offset)
+    for i1, row in enumerate(inImage):
+        for i2 in range(len(row)):
+            outImage[i1][i2] = np.median(expandedImage[i1:i1+filterSize, i2:i2+filterSize])
+    return outImage
+
 ###########################################################################
 ########################### Auxiliary Functions ###########################
 def mean_kernel(inImage, kernel, row, col, kernel_size):
@@ -97,7 +107,7 @@ def mean_kernel(inImage, kernel, row, col, kernel_size):
 
 
 def apply_1d_kernel(inImage, kernel):
-    kernel_size = int((len(kernel) - 1) / 2)
+    kernel_size = len(kernel) // 2
     expandedImage = expandImage(inImage, kernel_size)
     outImage = np.zeros(inImage.shape)
     for i1, row in enumerate(inImage):
@@ -181,7 +191,8 @@ def show_image(image):
 ##### Methods for checking if functions were done correctly #####
 
 def compare_equalize_hist(filename):
-    return np.divide(cv2.equalizeHist(cv2.imread(filename, cv2.IMREAD_GRAYSCALE)), 255.0)
+    img = cv2.imread(filename, cv2.IMREAD_GRAYSCALE)
+    return np.divide(cv2.equalizeHist(img), 255.0)
 
 def compare_gaussian_1d(inImage, sigma):
     return cv2.GaussianBlur(inImage, (2*3*sigma + 1, 1), sigma)
@@ -189,6 +200,10 @@ def compare_gaussian_1d(inImage, sigma):
 def compare_gaussian_filter(inImage, sigma):
     size = 2*3*sigma + 1
     return cv2.GaussianBlur(inImage, (size, size), sigma)
+
+def compare_median_filter(filename, size):
+    img = cv2.imread(filename, cv2.IMREAD_GRAYSCALE)
+    return np.divide(cv2.medianBlur(img, size), 255.0)
 
 #################################################################
 #################################################################
@@ -219,6 +234,8 @@ if __name__ == '__main__':
     for i in range(len(sys.argv) - args_displc):
         j = i + args_displc
         match sys.argv[j].lower():
+
+            # Apartados 3.1
             case 'adjust':
                 outImage = adjustIntensity(outImage, inRange=[], outRange=[0, 1])
             case 'histogram':
@@ -227,22 +244,23 @@ if __name__ == '__main__':
             case 'equalize':
                 outImage = equalizeIntensity(outImage, nbins=bins)
 
-
             case 'compare':
                 compare_images(image, outImage)
             case 'show':
                 show_image(outImage)
 
-
+            # Apartados 3.2
             case '1d_gaussian':
                 sigma = int(sys.argv[j + 1])
                 outImage = apply_1d_kernel(image, gaussKernel1D(sigma))
+            case 'filterimage':
+                outImage = filterImage(outImage, kernel)
             case 'gaussian_filter':
                 sigma = int(sys.argv[j + 1])
                 outImage = gaussianFilter(outImage, sigma)
-            case 'filterimage':
-                outImage = filterImage(outImage, kernel)
-
+            case 'median_filter':
+                n = int(sys.argv[j + 1])
+                outImage = medianFilter(outImage, n)
 
             # Print and debug
             case 'show_expanded':
@@ -271,5 +289,10 @@ if __name__ == '__main__':
                 outImage = gaussianFilter(image, sigma)
                 refImage = compare_gaussian_filter(image, sigma)
                 compare_images(outImage, refImage)
+            case 'compare_median_filter':
+                n = int(sys.argv[j + 1])
+                outImage = medianFilter(image, n)
+                refImage = compare_median_filter(sys.argv[1], n)
+                # compare_images(outImage, refImage)
             case _:
                 pass
