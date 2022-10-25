@@ -10,8 +10,9 @@ import matplotlib.pyplot as plt
 
 GRAYSCALE_RANGE = 256
 
-### Apartados 3.1 ###
-# Adjust Intensity
+#####################################################################
+########################### Apartados 3.1 ###########################
+
 def adjustIntensity(inImage, inRange=[], outRange=[0, 1]):
     if ((inRange and len(inRange) != 2) or (len(outRange) != 2)):
         raise ValueError();
@@ -30,7 +31,7 @@ def adjustIntensity(inImage, inRange=[], outRange=[0, 1]):
 
     return outImage
 
-# Equalize intensity
+
 def equalizeIntensity(inImage, nbins=256):
     hist = build_histogram(inImage, nbins)
     bin_range = GRAYSCALE_RANGE / nbins
@@ -41,14 +42,10 @@ def equalizeIntensity(inImage, nbins=256):
     n_accum_hist = (n_accum_hist - n_accum_hist.min()) / interval
 
     n_accum_hist = (n_accum_hist / n_accum_hist.max()) * (nbins - 1)
-    
 
-
-    # Normalize accumulative history [0, 255]
-    # Adjust gray levels in image first?
-    plt.plot(hist / hist.max())
-    plt.plot(n_accum_hist)
-    plt.show()
+    # plt.plot(hist / hist.max())
+    # plt.plot(n_accum_hist)
+    # plt.show()
     for index_1, row in enumerate(inImage):
         for index_2, pixel in enumerate(row):
             curr_bin = int((pixel*255 / bin_range))
@@ -61,45 +58,51 @@ def equalizeIntensity(inImage, nbins=256):
     plt.show()
     return outImage
 
-### Apartados 3.2 ###
-
-def mean_kernel(inImage, kernel, row, col):
-    window = inImage[row:row+len(kernel), col:col+len(kernel)]
-    kernelSum = kernel.sum()
-    return np.divide(np.multiply(window, kernel).sum(), kernelSum)
-
+########################### Apartados 3.2 ###########################
 
 def filterImage(inImage, kernel):
     np_kernel = np.matrix(kernel)
     outImage = np.zeros(inImage.shape)
-    kernel_size = (len(kernel) - 1 if (len(kernel) % 2 != 0) else len(kernel)) / 2
+    kernel_size = int((len(kernel) - 1 if (len(kernel) % 2 != 0) else len(kernel)) / 2)
     # Later handle even sized kernels...
     expanded_image = expandImage(inImage, int(kernel_size))
 
-    for index_1, row in enumerate(inImage):
-        for index_2, pixel in enumerate(row):
-            outImage[index_1][index_2] = mean_kernel(expanded_image, np_kernel, index_1, index_2)
+    for i1, row in enumerate(inImage):
+        for i2 in range(len(row)):
+            outImage[i1][i2] = mean_kernel(expanded_image, np_kernel, i1, i2, kernel_size)
     return outImage
+
 
 def gaussKernel1D(sigma):
     kernel_limits = 3*sigma
     N = 2*(kernel_limits) + 1
     kernel = np.zeros(N)
     for x in range(-kernel_limits, kernel_limits + 1):
-        kernel[x + kernel_limits] = (math.exp(-(x**2) / (2*sigma**2)) / (sigma * math.sqrt(2 * math.pi)))
+        kernel[x + kernel_limits] = (math.exp(-(x**2) / (2*sigma**2))) / (sigma * math.sqrt(2 * math.pi))
     return kernel
 
-# def gaussianFilter(inImage, sigma):
 
+def gaussianFilter(inImage, sigma):
+    kernel = gaussKernel1D(sigma)
+    outImage = apply_1d_kernel(inImage, kernel)
+    outImage = apply_1d_kernel(outImage.T, kernel)
+    return outImage
 
+###########################################################################
 ########################### Auxiliary Functions ###########################
+def mean_kernel(inImage, kernel, row, col, kernel_size):
+    window = inImage[row:row+kernel_size, col:col+kernel_size]
+    kernelSum = kernel.sum()
+    return np.divide(np.multiply(window, kernel).sum(), kernelSum)
+
+
 def apply_1d_kernel(inImage, kernel):
     kernel_size = int((len(kernel) - 1) / 2)
     expandedImage = expandImage(inImage, kernel_size)
     outImage = np.zeros(inImage.shape)
-    for index_1, row in enumerate(inImage):
-        for i2, pixel in enumerate(row):
-            outImage[index_1][i2] = (expandedImage[index_1][i2-kernel_size:i2+kernel_size] * kernel).sum()
+    for i1, row in enumerate(inImage):
+        for i2 in range(len(row)):
+            outImage[i1][i2] = (expandedImage[i1+kernel_size][i2:i2+2*kernel_size+1] * kernel).sum()
     return outImage
 
 # Expands image by x pixels on each direction by cloning the border
@@ -136,8 +139,10 @@ def expandImage(inImage, pixels):
 
     return outImage.transpose()
 
+
 def read_image_gray(filename):
     return np.divide(cv2.imread(filename, cv2.IMREAD_GRAYSCALE), 255.0)
+
 
 def build_histogram(image, bins):
     bin_range = GRAYSCALE_RANGE / bins
@@ -150,9 +155,11 @@ def build_histogram(image, bins):
 
     return bins_array
 
+
 def plot_histogram(histogram, bins):
     plt.bar(np.arange(bins), histogram)
     plt.show()
+
 
 def compare_images(pre_image, post_image):
     plt.subplot(121)
@@ -176,14 +183,15 @@ def show_image(image):
 def compare_equalize_hist(filename):
     return np.divide(cv2.equalizeHist(cv2.imread(filename, cv2.IMREAD_GRAYSCALE)), 255.0)
 
-def compare_gaussian_1d(sigma):
-    return cv2.getGaussianKernel((1, 2*3*sigma + 1), sigma)
+def compare_gaussian_1d(inImage, sigma):
+    return cv2.GaussianBlur(inImage, (2*3*sigma + 1, 1), sigma)
 
-def compare_gaussian_filter(sigma):
-    return cv2.getGaussianKernel(2*3*sigma + 1, sigma)
+def compare_gaussian_filter(inImage, sigma):
+    size = 2*3*sigma + 1
+    return cv2.GaussianBlur(inImage, (size, size), sigma)
 
 #################################################################
-
+#################################################################
 ##### Main #####
 
 if __name__ == '__main__':
@@ -218,30 +226,50 @@ if __name__ == '__main__':
                 plot_histogram(hist, bins=bins)
             case 'equalize':
                 outImage = equalizeIntensity(outImage, nbins=bins)
+
+
             case 'compare':
                 compare_images(image, outImage)
             case 'show':
                 show_image(outImage)
-            case 'expand':
-                outImage = expandImage(outImage, int(sys.argv[j + 1]))
+
+
+            case '1d_gaussian':
+                sigma = int(sys.argv[j + 1])
+                outImage = apply_1d_kernel(image, gaussKernel1D(sigma))
+            case 'gaussian_filter':
+                sigma = int(sys.argv[j + 1])
+                outImage = gaussianFilter(outImage, sigma)
             case 'filterimage':
                 outImage = filterImage(outImage, kernel)
-            case 'gausskernel1d':
+
+
+            # Print and debug
+            case 'show_expanded':
+                outImage = expandImage(outImage, int(sys.argv[j + 1]))
+            case 'print_gauss_kernel_1d':
                 sigma = int(sys.argv[j + 1])
                 kernel = gaussKernel1D(sigma)
                 print(kernel, kernel[kernel.size//2], kernel.size, kernel.sum())
                 plt.plot(np.arange(-sigma*3, sigma*3+1), kernel)
                 plt.show()
+
+                
             # Compare with library functions
-            case 'check_equalize':
+            case 'check_eq':
                 compare_images(outImage, compare_equalize_hist(sys.argv[1]))
-            case 'check_histogram':
+            case 'check_eq_histogram':
                 hist = build_histogram(compare_equalize_hist(sys.argv[1]), bins=bins)
                 plot_histogram(hist, bins=bins)
-            case 'compare_gausskernel1d':
+            case 'compare_gauss_1d':
                 sigma = int(sys.argv[j + 1])
                 outImage = apply_1d_kernel(image, gaussKernel1D(sigma))
-                refImage = gaussKernel1D(sigma)
+                refImage = compare_gaussian_1d(image, sigma)
+                compare_images(outImage, refImage)
+            case 'compare_gaussian_filter':
+                sigma = int(sys.argv[j + 1])
+                outImage = gaussianFilter(image, sigma)
+                refImage = compare_gaussian_filter(image, sigma)
                 compare_images(outImage, refImage)
             case _:
                 pass
