@@ -85,12 +85,23 @@ def gaussKernel1D(sigma):
     kernel_limits = 3*sigma
     N = 2*(kernel_limits) + 1
     kernel = np.zeros(N)
-
+    for x in range(-kernel_limits, kernel_limits + 1):
+        kernel[x + kernel_limits] = (math.exp(-(x**2) / (2*sigma**2)) / (sigma * math.sqrt(2 * math.pi)))
+    return kernel
 
 # def gaussianFilter(inImage, sigma):
 
 
 ########################### Auxiliary Functions ###########################
+def apply_1d_kernel(inImage, kernel):
+    kernel_size = int((len(kernel) - 1) / 2)
+    expandedImage = expandImage(inImage, kernel_size)
+    outImage = np.zeros(inImage.shape)
+    for index_1, row in enumerate(inImage):
+        for i2, pixel in enumerate(row):
+            outImage[index_1][i2] = (expandedImage[index_1][i2-kernel_size:i2+kernel_size] * kernel).sum()
+    return outImage
+
 # Expands image by x pixels on each direction by cloning the border
 def expandImage(inImage, pixels):
     outImage = np.zeros((len(inImage) + pixels*2, len(inImage[0]) + pixels*2))
@@ -165,6 +176,12 @@ def show_image(image):
 def compare_equalize_hist(filename):
     return np.divide(cv2.equalizeHist(cv2.imread(filename, cv2.IMREAD_GRAYSCALE)), 255.0)
 
+def compare_gaussian_1d(sigma):
+    return cv2.getGaussianKernel((1, 2*3*sigma + 1), sigma)
+
+def compare_gaussian_filter(sigma):
+    return cv2.getGaussianKernel(2*3*sigma + 1, sigma)
+
 #################################################################
 
 ##### Main #####
@@ -188,6 +205,8 @@ if __name__ == '__main__':
                 [2, 3, 9, 3, 1],
                 [1, 1, 3, 1, 1],
                 [1, 1, 2, 1, 1] ]
+    kernelBase = [[1, 1, 1], [1, 1, 1], [1, 1, 1]]
+    kernel = kernelBase
 
     for i in range(len(sys.argv) - args_displc):
         j = i + args_displc
@@ -206,18 +225,23 @@ if __name__ == '__main__':
             case 'expand':
                 outImage = expandImage(outImage, int(sys.argv[j + 1]))
             case 'filterimage':
-                outImage = filterImage(outImage, kernel5)
+                outImage = filterImage(outImage, kernel)
             case 'gausskernel1d':
                 sigma = int(sys.argv[j + 1])
-                kernel = gaussKernel1D(int(sys.argv[j + 1]))
-                # print(kernel, kernel[kernel.size//2], kernel.size)
-                # plt.plot(np.arange(-sigma*3, sigma*3+1), kernel)
-                # plt.show()
+                kernel = gaussKernel1D(sigma)
+                print(kernel, kernel[kernel.size//2], kernel.size, kernel.sum())
+                plt.plot(np.arange(-sigma*3, sigma*3+1), kernel)
+                plt.show()
             # Compare with library functions
             case 'check_equalize':
                 compare_images(outImage, compare_equalize_hist(sys.argv[1]))
             case 'check_histogram':
                 hist = build_histogram(compare_equalize_hist(sys.argv[1]), bins=bins)
                 plot_histogram(hist, bins=bins)
+            case 'compare_gausskernel1d':
+                sigma = int(sys.argv[j + 1])
+                outImage = apply_1d_kernel(image, gaussKernel1D(sigma))
+                refImage = gaussKernel1D(sigma)
+                compare_images(outImage, refImage)
             case _:
                 pass
