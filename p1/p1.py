@@ -85,10 +85,10 @@ def gaussKernel1D(sigma):
     kernel_limits = 3*sigma
     N = 2*(kernel_limits) + 1
     kernel = np.zeros(N)
-    for index in range(-kernel_limits, kernel_limits + 1):
-        # Fix
-        kernel[index] = np.exp(-((index - N/2)**2) / (2*sigma**2))
-    return kernel
+
+
+# def gaussianFilter(inImage, sigma):
+
 
 ########################### Auxiliary Functions ###########################
 # Expands image by x pixels on each direction by cloning the border
@@ -210,9 +210,9 @@ if __name__ == '__main__':
             case 'gausskernel1d':
                 sigma = int(sys.argv[j + 1])
                 kernel = gaussKernel1D(int(sys.argv[j + 1]))
-                print(kernel, kernel[kernel.size//2], kernel.size)
-                plt.plot(np.arange(-sigma*3, sigma*3+1), kernel)
-                plt.show()
+                # print(kernel, kernel[kernel.size//2], kernel.size)
+                # plt.plot(np.arange(-sigma*3, sigma*3+1), kernel)
+                # plt.show()
             # Compare with library functions
             case 'check_equalize':
                 compare_images(outImage, compare_equalize_hist(sys.argv[1]))
