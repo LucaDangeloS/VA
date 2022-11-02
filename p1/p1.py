@@ -1,12 +1,10 @@
 #!/usr/bin/python3
-from cgi import print_environ
-from copy import copy
 import math
-from turtle import reset
 import numpy as np
 import cv2
 import sys
 import matplotlib.pyplot as plt
+from math import ceil
 
 GRAYSCALE_RANGE = 256
 
@@ -38,24 +36,27 @@ def equalizeIntensity(inImage, nbins=256):
     outImage = np.zeros(inImage.shape, dtype=float)
     
     n_accum_hist = hist.cumsum()
-    interval = n_accum_hist.max() - n_accum_hist.min()
-    n_accum_hist = (n_accum_hist - n_accum_hist.min()) / interval
+    
+    n_accum_hist_m = np.ma.masked_equal(n_accum_hist, 0) 
+    interval = (n_accum_hist_m.max() - n_accum_hist_m.min())
+    n_accum_hist_m = (n_accum_hist_m - n_accum_hist_m.min()) / interval
 
-    n_accum_hist = (n_accum_hist / n_accum_hist.max()) * (nbins - 1)
+    n_accum_hist = np.ma.filled(n_accum_hist_m, 0)
 
     # plt.plot(hist / hist.max())
     # plt.plot(n_accum_hist)
     # plt.show()
-    for index_1, row in enumerate(inImage):
-        for index_2, pixel in enumerate(row):
-            curr_bin = int((pixel*255 / bin_range))
-            outImage[index_1][index_2] = bin_array[curr_bin]
+    outImage = n_accum_hist[(inImage * 255).astype(int)]
+    # for index_1, row in enumerate(inImage):
+    #     for index_2, pixel in enumerate(row):
+    #         curr_bin = int((pixel*255 / bin_range))
+    #         outImage[index_1][index_2] = n_accum_hist[curr_bin]
 
-    hist = build_histogram(outImage, nbins)
-    plt.plot(hist / hist.max())
-    n_accum_hist = hist.cumsum()
-    plt.plot(n_accum_hist / n_accum_hist.max())
-    plt.show()
+    # hist = build_histogram(outImage, nbins)
+    # plt.plot(hist / hist.max())
+    # n_accum_hist = hist.cumsum()
+    # plt.plot(n_accum_hist / n_accum_hist.max())
+    # plt.show()
     return outImage
 
 ########################### Apartados 3.2 ###########################
@@ -69,7 +70,7 @@ def filterImage(inImage, kernel):
 
     for i1, row in enumerate(inImage):
         for i2 in range(len(row)):
-            outImage[i1][i2] = mean_kernel(expanded_image, np_kernel, i1, i2, kernel_size)
+            outImage[i1][i2] = apply_kernel(expanded_image, np_kernel, i1, i2, kernel_size)
     return outImage
 
 
@@ -98,11 +99,88 @@ def medianFilter(inImage, filterSize):
             outImage[i1][i2] = np.median(expandedImage[i1:i1+filterSize, i2:i2+filterSize])
     return np.divide(outImage, 255.0)
 
+def highBoost(inImage, A, method, param):
+    if (method == 'gaussian'):
+        filtered_image = gaussianFilter(inImage, param)
+    elif (method == 'median'):
+        filtered_image = medianFilter(inImage, param)
+    else:
+        raise ValueError()
+    image = inImage
+    mask = image - filtered_image
+    outImg = image + (A * mask)
+
+    return outImg
+
+
+########################### Apartados 3.3 ###########################
+
+def erode(inImage, SE, center=[]):
+    x_size = len(SE[0])
+    y_size = len(SE)
+    expand_size = max(x_size, y_size)
+    if (not center):
+        center = [ceil(x_size / 2), ceil(y_size / 2)]
+    image = np.zeros(inImage.shape)
+    expandedImage = expandImage(binarize_image(inImage), expand_size)
+    comp_value = np.sum(SE)
+    # CHANGE! Not make it relative to center
+    x_size_left = center[0]
+    x_size_right = x_size - x_size_left
+    y_size_top = center[1]
+    y_size_bottom = y_size - y_size_top
+    print(x_size_left, x_size_right, y_size_top, y_size_bottom)
+    for i1, row in enumerate(inImage):
+        for i2 in range(len(row)):
+            ex_i1 = i1 + expand_size
+            ex_i2 = i2 + expand_size
+            window = expandedImage[ex_i1 - x_size_left:ex_i1 + x_size_right, ex_i2 - y_size_top:ex_i2 + y_size_bottom]
+            # print(inImage[i1 - x_size_left:i1 + x_size_right, i2 - y_size_top:i2 + y_size_bottom])
+            # compare_images(window, inImage[i1 - x_size_left:i1 + x_size_right, i2 - y_size_top:i2 + y_size_bottom])
+            
+            # value = np.multiply(window, SE).sum()
+            # image[i1][i2] = 1 if (value == comp_value) else 0
+            count = np.multiply(window, SE)
+            count = np.count_nonzero(count > 0, axis=0).sum(axis=0)
+            image[i1][i2] = inImage[i1][i2] if (count == comp_value) else 0
+
+    return image
+
+def dilate(inImage, SE, center=[]):
+    x_size = len(SE)
+    y_size = len(SE[0])
+    expand_size = max(x_size, y_size) + 1
+    if (not center or center.size != 2):
+        center = [ceil(x_size / 2), ceil(y_size / 2)]
+    center = (center[0], center[1])
+    image = np.zeros(inImage.shape)
+    expandedImage = expandImage(binarize_image(inImage), expand_size)
+
+    x_size_left = center[0]
+    x_size_right = x_size - x_size_left
+    y_size_top = center[1]
+    y_size_bottom = y_size - y_size_top
+
+    for i1, row in enumerate(inImage):
+        for i2 in range(len(row)):
+            tmp_SE = SE
+            ex_i1 = i1 + expand_size
+            ex_i2 = i2 + expand_size
+            window = expandedImage[ex_i1 - x_size_left:ex_i1 + x_size_right, ex_i2 - y_size_top:ex_i2 + y_size_bottom]
+            
+
+    return image
+
 ###########################################################################
 ########################### Auxiliary Functions ###########################
-def mean_kernel(inImage, kernel, row, col, kernel_size):
+
+def binarize_image(image, threshold=0.5):
+    return (image > threshold).astype(int)
+
+def apply_kernel(inImage, kernel, row, col, kernel_size):
     window = inImage[row:row+kernel_size, col:col+kernel_size]
     kernelSum = kernel.sum()
+    return np.multiply(window, kernel).sum()
     return np.divide(np.multiply(window, kernel).sum(), kernelSum)
 
 
@@ -205,6 +283,12 @@ def compare_median_filter(filename, size):
     img = cv2.imread(filename, cv2.IMREAD_GRAYSCALE)
     return np.divide(cv2.medianBlur(img, size), 255.0)
 
+def compare_erosion(inImage, SE):
+    return cv2.erode(inImage, np.array(SE), iterations=1)
+
+def compare_dilation(inImage, SE):
+    return cv2.dilate(inImage, np.array(SE), iterations=1)
+
 #################################################################
 #################################################################
 ##### Main #####
@@ -220,16 +304,26 @@ if __name__ == '__main__':
         args_displc = 1
 
     outImage = image
-    kernel3 = [ [1, 2, 1], 
-                [2, 3, 2],
-                [1, 2, 1] ]
+
+    kernel3 = [ [1, 1, 1], 
+                [1, 3, 1],
+                [1, 1, 1] ]
     kernel5 = [ [1, 1, 2, 1, 2], 
                 [1, 1, 3, 1, 1], 
                 [2, 3, 9, 3, 1],
                 [1, 1, 3, 1, 1],
                 [1, 1, 2, 1, 1] ]
     kernelBase = [[1, 1, 1], [1, 1, 1], [1, 1, 1]]
-    kernel = kernelBase
+    kernel = kernel3
+
+    SEcruz = [  [0, 1, 0],
+                [1, 1, 1],
+                [0, 1, 0]]
+    SEarray = [[1, 1]]
+    SEcuadrado = [  [1, 1],
+                    [1, 1]]
+    SE = SEarray
+    center = (0, 0)
 
     for i in range(len(sys.argv) - args_displc):
         j = i + args_displc
@@ -261,7 +355,18 @@ if __name__ == '__main__':
             case 'median_filter':
                 n = int(sys.argv[j + 1])
                 outImage = medianFilter(outImage, n)
+            case 'highboost':
+                boost_factor = int(sys.argv[j + 1])
+                method = sys.argv[j + 2]
+                param = int(sys.argv[j + 3])
+                outImage = highBoost(outImage, boost_factor, method, param)
 
+            # Apartados 3.3
+            case 'erode':
+                outImage = erode(outImage, SE, center)
+            case 'dilate':
+                outImage = dilate(outImage, SE)
+            
             # Print and debug
             case 'show_expanded':
                 outImage = expandImage(outImage, int(sys.argv[j + 1]))
@@ -271,7 +376,6 @@ if __name__ == '__main__':
                 print(kernel, kernel[kernel.size//2], kernel.size, kernel.sum())
                 plt.plot(np.arange(-sigma*3, sigma*3+1), kernel)
                 plt.show()
-
                 
             # Compare with library functions
             case 'check_eq':
@@ -293,6 +397,14 @@ if __name__ == '__main__':
                 n = int(sys.argv[j + 1])
                 outImage = medianFilter(image, n)
                 refImage = compare_median_filter(sys.argv[1], n)
-                # compare_images(outImage, refImage)
+                compare_images(outImage, refImage)
+            case 'compare_erosion':
+                outImage = erode(outImage, SE)
+                refImage = compare_erosion(image, SE)
+                compare_images(outImage, refImage)
+            case 'compare_dilation':
+                outImage = dilate(outImage, SE)
+                refImage = compare_dilation(image, SE)
+                compare_images(outImage, refImage)
             case _:
                 pass
