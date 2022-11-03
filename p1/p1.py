@@ -168,6 +168,9 @@ def opening(inImage, SE, center=[]):
 def closing(inImage, SE, center=[]):
     return erode(dilate(inImage, SE, center), SE, center)
 
+#def fill(inImage, seeds, SE=[], center=[]):
+    # print("not implemented")
+
 ###########################################################################
 ########################### Auxiliary Functions ###########################
 
