@@ -32,7 +32,6 @@ def adjustIntensity(inImage, inRange=[], outRange=[0, 1]):
 
 def equalizeIntensity(inImage, nbins=256):
     hist = build_histogram(inImage, nbins)
-    bin_range = GRAYSCALE_RANGE / nbins
     outImage = np.zeros(inImage.shape, dtype=float)
     
     n_accum_hist = hist.cumsum()
@@ -42,21 +41,8 @@ def equalizeIntensity(inImage, nbins=256):
     n_accum_hist_m = (n_accum_hist_m - n_accum_hist_m.min()) / interval
 
     n_accum_hist = np.ma.filled(n_accum_hist_m, 0)
-
-    # plt.plot(hist / hist.max())
-    # plt.plot(n_accum_hist)
-    # plt.show()
     outImage = n_accum_hist[(inImage * 255).astype(int)]
-    # for index_1, row in enumerate(inImage):
-    #     for index_2, pixel in enumerate(row):
-    #         curr_bin = int((pixel*255 / bin_range))
-    #         outImage[index_1][index_2] = n_accum_hist[curr_bin]
 
-    # hist = build_histogram(outImage, nbins)
-    # plt.plot(hist / hist.max())
-    # n_accum_hist = hist.cumsum()
-    # plt.plot(n_accum_hist / n_accum_hist.max())
-    # plt.show()
     return outImage
 
 ########################### Apartados 3.2 ###########################
@@ -64,8 +50,8 @@ def equalizeIntensity(inImage, nbins=256):
 def filterImage(inImage, kernel):
     np_kernel = np.matrix(kernel)
     outImage = np.zeros(inImage.shape)
-    kernel_size = int((len(kernel) - 1 if (len(kernel) % 2 != 0) else len(kernel)) / 2)
-    # Later handle even sized kernels...
+    kernel_size = len(kernel) // 2
+
     expanded_image = expandImage(inImage, int(kernel_size))
 
     for i1, row in enumerate(inImage):
@@ -118,31 +104,33 @@ def highBoost(inImage, A, method, param):
 def erode(inImage, SE, center=[]):
     x_size = len(SE[0])
     y_size = len(SE)
-    expand_size = max(x_size, y_size)
+    expand_size = max(x_size, y_size) - 1
+    
     if (not center):
-        center = [ceil(x_size / 2), ceil(y_size / 2)]
+        center = [ceil((y_size if (y_size != 1) else 0) / 2), ceil((x_size if (x_size != 1) else 0) / 2)]
+    
+    if (center[0] > y_size-1 or center[1] > x_size-1):
+        print(center, x_size, y_size)
+        raise ValueError()
+
     image = np.zeros(inImage.shape)
     expandedImage = expandImage(binarize_image(inImage), expand_size)
+    SET = np.transpose(SE)
     comp_value = np.sum(SE)
     # CHANGE! Not make it relative to center
-    x_size_left = center[0]
-    x_size_right = x_size - x_size_left
-    y_size_top = center[1]
-    y_size_bottom = y_size - y_size_top
-    print(x_size_left, x_size_right, y_size_top, y_size_bottom)
+    x_left = center[1]
+    x_right = x_size - x_left - 1
+    y_top = center[0]
+    y_bottom = y_size - y_top - 1
+
     for i1, row in enumerate(inImage):
-        for i2 in range(len(row)):
-            ex_i1 = i1 + expand_size
-            ex_i2 = i2 + expand_size
-            window = expandedImage[ex_i1 - x_size_left:ex_i1 + x_size_right, ex_i2 - y_size_top:ex_i2 + y_size_bottom]
-            # print(inImage[i1 - x_size_left:i1 + x_size_right, i2 - y_size_top:i2 + y_size_bottom])
-            # compare_images(window, inImage[i1 - x_size_left:i1 + x_size_right, i2 - y_size_top:i2 + y_size_bottom])
-            
-            # value = np.multiply(window, SE).sum()
-            # image[i1][i2] = 1 if (value == comp_value) else 0
-            count = np.multiply(window, SE)
-            count = np.count_nonzero(count > 0, axis=0).sum(axis=0)
-            image[i1][i2] = inImage[i1][i2] if (count == comp_value) else 0
+        for i2, pixel in enumerate(row):
+            ex_i1 = i1 + expand_size - y_top
+            ex_i2 = i2 + expand_size - x_left
+            window = expandedImage[ex_i1:ex_i1 + y_size, ex_i2:ex_i2 + x_size]
+
+            value = np.multiply(window, SE).sum()
+            image[i1][i2] = pixel if (value == comp_value) else 0
 
     return image
 
@@ -174,8 +162,8 @@ def dilate(inImage, SE, center=[]):
 ###########################################################################
 ########################### Auxiliary Functions ###########################
 
-def binarize_image(image, threshold=0.5):
-    return (image > threshold).astype(int)
+def binarize_image(image, threshold=0.7):
+    return (image >= threshold).astype(int)
 
 def apply_kernel(inImage, kernel, row, col, kernel_size):
     window = inImage[row:row+kernel_size, col:col+kernel_size]
@@ -305,16 +293,18 @@ if __name__ == '__main__':
 
     outImage = image
 
-    kernel3 = [ [1, 1, 1], 
-                [1, 3, 1],
-                [1, 1, 1] ]
+    kernel2 = [ [1, 4],
+                [1, 4] ]
+    kernel3 = [ [2, 1, 2], 
+                [1, 2, 1],
+                [2, 1, 2] ]
     kernel5 = [ [1, 1, 2, 1, 2], 
                 [1, 1, 3, 1, 1], 
                 [2, 3, 9, 3, 1],
                 [1, 1, 3, 1, 1],
                 [1, 1, 2, 1, 1] ]
     kernelBase = [[1, 1, 1], [1, 1, 1], [1, 1, 1]]
-    kernel = kernel3
+    kernel = kernel2
 
     SEcruz = [  [0, 1, 0],
                 [1, 1, 1],
@@ -323,7 +313,7 @@ if __name__ == '__main__':
     SEcuadrado = [  [1, 1],
                     [1, 1]]
     SE = SEarray
-    center = (0, 0)
+    center = (0, 1)
 
     for i in range(len(sys.argv) - args_displc):
         j = i + args_displc
