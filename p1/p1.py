@@ -161,6 +161,13 @@ def dilate(inImage, SE, center=[]):
             image[i1][i2] = pixel if (value == window.max()) else window.max()
     return image
 
+def opening(inImage, SE, center=[]):
+    return dilate(erode(inImage, SE, center), SE, center)
+
+
+def closing(inImage, SE, center=[]):
+    return erode(dilate(inImage, SE, center), SE, center)
+
 ###########################################################################
 ########################### Auxiliary Functions ###########################
 
@@ -358,7 +365,11 @@ if __name__ == '__main__':
                 outImage = erode(outImage, SE, center)
             case 'dilate':
                 outImage = dilate(outImage, SE, center)
-            
+            case 'opening':
+                outImage = opening(outImage, SE, center)
+            case 'closing':
+                outImage = closing(outImage, SE, center)
+
             # Print and debug
             case 'show_expanded':
                 outImage = expandImage(outImage, int(sys.argv[j + 1]))
@@ -397,6 +408,14 @@ if __name__ == '__main__':
             case 'compare_dilation':
                 outImage = dilate(outImage, SE, center)
                 refImage = compare_dilation(image, SE)
+                compare_images(outImage, refImage)
+            case 'compare_opening':
+                outImage = opening(outImage, SE, center)
+                refImage = compare_dilation(compare_erosion(image, SE), SE)
+                compare_images(outImage, refImage)
+            case 'compare_closing':
+                outImage = closing(outImage, SE, center)
+                refImage = compare_erosion(compare_dilation(image, SE), SE)
                 compare_images(outImage, refImage)
             case _:
                 pass
