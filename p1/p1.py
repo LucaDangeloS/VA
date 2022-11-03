@@ -114,7 +114,7 @@ def erode(inImage, SE, center=[]):
         raise ValueError()
 
     image = np.zeros(inImage.shape)
-    expandedImage = expandImage(binarize_image(inImage), expand_size)
+    expandedImage = expandImage((inImage), expand_size)
     comp_value = np.sum(SE)
 
     x_left = center[1]
@@ -127,7 +127,7 @@ def erode(inImage, SE, center=[]):
             window = expandedImage[ex_i1:ex_i1 + y_size, ex_i2:ex_i2 + x_size]
 
             value = np.multiply(window, SE).sum()
-            image[i1][i2] = 1 if (value == comp_value) else 0
+            image[i1][i2] = pixel if (value == comp_value) else window.min()
 
     return image
 
@@ -145,31 +145,20 @@ def dilate(inImage, SE, center=[]):
         raise ValueError()
 
     image = np.zeros(inImage.shape)
-    expandedImage = expandImage(binarize_image(inImage), expand_size)
+    expandedImage = expandImage((inImage), expand_size)
 
     center = (center[0], center[1])
     x_left = center[1]
     y_top = center[0]
 
     for i1, row in enumerate(inImage):
-        for i2 in range(len(row)):
-            tmp_SE = SE
+        for i2, pixel in enumerate(row):
             ex_i1 = i1 + expand_size - y_top
             ex_i2 = i2 + expand_size - x_left
-            i1_shifted = i1 - y_top
-            i2_shifted = i2 - x_left
             window = expandedImage[ex_i1:ex_i1 + y_size, ex_i2:ex_i2 + x_size]
-            if (window[center] == 1):
-                tmp_frame = image[i1:i1 + y_size, i2:i2 + x_size]
-                if (tmp_frame.shape != window.shape):
-                    # Out of bounds to each direction separately
-                    if (i1_shifted < 0):
-                        tmp_SE = tmp_SE[:, -i1_shifted:]
-                    if (i2_shifted < 0):
-                        tmp_SE = tmp_SE[-i2_shifted:, :]
-                    if (i1_shifted + y_size > len(inImage) or i2_shifted + x_size > len(inImage[0])):
-                        tmp_SE = tmp_SE[0:tmp_frame.shape[0], 0:tmp_frame.shape[1]]
-                image[i1_shifted:i1_shifted + y_size, i2_shifted:i2_shifted + x_size] = tmp_SE
+
+            value = window[center]
+            image[i1][i2] = pixel if (value == window.max()) else window.max()
     return image
 
 ###########################################################################
@@ -322,7 +311,7 @@ if __name__ == '__main__':
     SEcruz = [  [0, 1, 0],
                 [1, 1, 1],
                 [0, 1, 0]]
-    SEarray = [[1, 1, 1]]
+    SEarray = [[1, 1]]
     SEcuadrado = [  [1, 1],
                     [1, 1]]
     SE = SEarray
