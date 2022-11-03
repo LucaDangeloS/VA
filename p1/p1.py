@@ -115,13 +115,10 @@ def erode(inImage, SE, center=[]):
 
     image = np.zeros(inImage.shape)
     expandedImage = expandImage(binarize_image(inImage), expand_size)
-    SET = np.transpose(SE)
     comp_value = np.sum(SE)
-    # CHANGE! Not make it relative to center
+
     x_left = center[1]
-    x_right = x_size - x_left - 1
     y_top = center[0]
-    y_bottom = y_size - y_top - 1
 
     for i1, row in enumerate(inImage):
         for i2, pixel in enumerate(row):
@@ -130,33 +127,49 @@ def erode(inImage, SE, center=[]):
             window = expandedImage[ex_i1:ex_i1 + y_size, ex_i2:ex_i2 + x_size]
 
             value = np.multiply(window, SE).sum()
-            image[i1][i2] = pixel if (value == comp_value) else 0
+            image[i1][i2] = 1 if (value == comp_value) else 0
 
     return image
 
 def dilate(inImage, SE, center=[]):
-    x_size = len(SE)
-    y_size = len(SE[0])
+    x_size = len(SE[0])
+    y_size = len(SE)
     expand_size = max(x_size, y_size) + 1
-    if (not center or center.size != 2):
-        center = [ceil(x_size / 2), ceil(y_size / 2)]
-    center = (center[0], center[1])
+    SE = np.matrix(SE)
+
+    if (not center):
+        center = [ceil((y_size if (y_size != 1) else 0) / 2), ceil((x_size if (x_size != 1) else 0) / 2)]
+    
+    if (center[0] > y_size-1 or center[1] > x_size-1):
+        print(center, x_size, y_size)
+        raise ValueError()
+
     image = np.zeros(inImage.shape)
     expandedImage = expandImage(binarize_image(inImage), expand_size)
 
-    x_size_left = center[0]
-    x_size_right = x_size - x_size_left
-    y_size_top = center[1]
-    y_size_bottom = y_size - y_size_top
+    center = (center[0], center[1])
+    x_left = center[1]
+    y_top = center[0]
 
     for i1, row in enumerate(inImage):
         for i2 in range(len(row)):
             tmp_SE = SE
-            ex_i1 = i1 + expand_size
-            ex_i2 = i2 + expand_size
-            window = expandedImage[ex_i1 - x_size_left:ex_i1 + x_size_right, ex_i2 - y_size_top:ex_i2 + y_size_bottom]
-            
-
+            ex_i1 = i1 + expand_size - y_top
+            ex_i2 = i2 + expand_size - x_left
+            i1_shifted = i1 - y_top
+            i2_shifted = i2 - x_left
+            window = expandedImage[ex_i1:ex_i1 + y_size, ex_i2:ex_i2 + x_size]
+            if (window[center] == 1):
+                tmp_frame = image[i1:i1 + y_size, i2:i2 + x_size]
+                if (tmp_frame.shape != window.shape):
+                    # Out of bounds to each direction separately
+                    if (i1_shifted < 0):
+                        tmp_SE = tmp_SE[:, -i1_shifted:]
+                    if (i2_shifted < 0):
+                        tmp_SE = tmp_SE[-i2_shifted:, :]
+                    if (i1_shifted + y_size > len(inImage) or i2_shifted + x_size > len(inImage[0])):
+                        tmp_SE = tmp_SE[0:tmp_frame.shape[0], 0:tmp_frame.shape[1]]
+                image[i1_shifted:i1_shifted + y_size, i2_shifted:i2_shifted + x_size] = tmp_SE
     return image
 
 ###########################################################################
@@ -309,7 +322,7 @@ if __name__ == '__main__':
     SEcruz = [  [0, 1, 0],
                 [1, 1, 1],
                 [0, 1, 0]]
-    SEarray = [[1, 1]]
+    SEarray = [[1, 1, 1]]
     SEcuadrado = [  [1, 1],
                     [1, 1]]
     SE = SEarray
@@ -355,7 +368,7 @@ if __name__ == '__main__':
             case 'erode':
                 outImage = erode(outImage, SE, center)
             case 'dilate':
-                outImage = dilate(outImage, SE)
+                outImage = dilate(outImage, SE, center)
             
             # Print and debug
             case 'show_expanded':
@@ -389,11 +402,11 @@ if __name__ == '__main__':
                 refImage = compare_median_filter(sys.argv[1], n)
                 compare_images(outImage, refImage)
             case 'compare_erosion':
-                outImage = erode(outImage, SE)
+                outImage = erode(outImage, SE, center)
                 refImage = compare_erosion(image, SE)
                 compare_images(outImage, refImage)
             case 'compare_dilation':
-                outImage = dilate(outImage, SE)
+                outImage = dilate(outImage, SE, center)
                 refImage = compare_dilation(image, SE)
                 compare_images(outImage, refImage)
             case _:
