@@ -168,8 +168,48 @@ def opening(inImage, SE, center=[]):
 def closing(inImage, SE, center=[]):
     return erode(dilate(inImage, SE, center), SE, center)
 
-#def fill(inImage, seeds, SE=[], center=[]):
-    # print("not implemented")
+def fill(inImage, seeds, SE=[], center=[]):
+    if (not SE):
+        SE = [[0, 1, 0], [1, 1, 1], [0, 1, 0]]
+    if (not center):
+        center = [1, 1]
+    image = np.copy(inImage)
+    for seed in seeds:
+        image[seed[0]][seed[1]] = 1
+    image = dilate(image, SE, center)
+    return np.logical_and(image, np.logical_not(inImage))
+
+########################### Apartados 3.4 ###########################
+
+def gradientImage(inImage, operator):
+    operator = operator.lower()
+
+    if (operator == 'sobel'):
+        kernel_x = [[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]]
+        kernel_y = [[-1, -2, -1], [0, 0, 0], [1, 2, 1]]
+        image_x = apply_1d_kernel(inImage, kernel_x)
+        image_y = apply_1d_kernel(inImage, kernel_y)
+        return np.sqrt(np.square(image_x) + np.square(image_y))
+    elif (operator == 'centraldiff'):
+        kernel_x = [[0, 0, 0], [-1, 0, 1], [0, 0, 0]]
+        kernel_y = [[0, -1, 0], [0, 0, 0], [0, 1, 0]]
+        image_x = apply_1d_kernel(inImage, kernel_x)
+        image_y = apply_1d_kernel(inImage, kernel_y)
+        return np.sqrt(np.square(image_x) + np.square(image_y))
+    elif (operator == 'prewitt'):
+        kernel_x = [[-1, 0, 1], [-1, 0, 1], [-1, 0, 1]]
+        kernel_y = [[-1, -1, -1], [0, 0, 0], [1, 1, 1]]
+        image_x = apply_1d_kernel(inImage, kernel_x)
+        image_y = apply_1d_kernel(inImage, kernel_y)
+        return np.sqrt(np.square(image_x) + np.square(image_y))
+    elif (operator == 'roberts'):
+        kernel_x = [[0, 0, 0], [0, 1, 0], [0, 0, -1]]
+        kernel_y = [[0, 0, 0], [0, 0, 1], [0, -1, 0]]
+        image_x = apply_1d_kernel(inImage, kernel_x)
+        image_y = apply_1d_kernel(inImage, kernel_y)
+        return np.sqrt(np.square(image_x) + np.square(image_y))
+    else:
+        raise ValueError()
 
 ###########################################################################
 ########################### Auxiliary Functions ###########################
@@ -289,9 +329,8 @@ def compare_erosion(inImage, SE):
 def compare_dilation(inImage, SE):
     return cv2.dilate(inImage, np.array(SE), iterations=1)
 
-#################################################################
-#################################################################
-##### Main #####
+##################################################################
+############################## Main ##############################
 
 if __name__ == '__main__':
     image = read_image_gray(sys.argv[1])
