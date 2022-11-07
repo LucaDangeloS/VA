@@ -49,14 +49,17 @@ def equalizeIntensity(inImage, nbins=256):
 
 def filterImage(inImage, kernel):
     np_kernel = np.matrix(kernel)
-    outImage = np.zeros(inImage.shape)
-    kernel_size = len(kernel) // 2
+    kernel_size_x = np_kernel.shape[1]
+    kernel_size_y = np_kernel.shape[0]
+    rounded_kernel_size_x = kernel_size_x//2
+    rounded_kernel_size_y = kernel_size_y//2
 
-    expanded_image = expandImage(inImage, int(kernel_size))
+    expandedImage = expandImage(inImage, rounded_kernel_size_x, rounded_kernel_size_y)
+    outImage = np.zeros(inImage.shape)
 
     for i1, row in enumerate(inImage):
         for i2 in range(len(row)):
-            outImage[i1][i2] = apply_kernel(expanded_image, np_kernel, i1, i2, kernel_size)
+            outImage[i1][i2] = np.multiply(expandedImage[i1:i1+kernel_size_y, i2:i2+kernel_size_x], np_kernel).sum()
     return outImage
 
 
@@ -71,8 +74,8 @@ def gaussKernel1D(sigma):
 
 def gaussianFilter(inImage, sigma):
     kernel = gaussKernel1D(sigma)
-    outImage = apply_1d_kernel(inImage, kernel)
-    outImage = apply_1d_kernel(outImage.T, kernel)
+    outImage = filterImage(inImage, kernel)
+    outImage = filterImage(outImage.T, kernel)
     return outImage.T
 
 
@@ -121,8 +124,8 @@ def erode(inImage, SE, center=[]):
     y_top = center[0]
 
     for i1, row in enumerate(inImage):
+        ex_i1 = i1 + expand_size - y_top
         for i2, pixel in enumerate(row):
-            ex_i1 = i1 + expand_size - y_top
             ex_i2 = i2 + expand_size - x_left
             window = expandedImage[ex_i1:ex_i1 + y_size, ex_i2:ex_i2 + x_size]
 
@@ -152,8 +155,8 @@ def dilate(inImage, SE, center=[]):
     y_top = center[0]
 
     for i1, row in enumerate(inImage):
+        ex_i1 = i1 + expand_size - y_top
         for i2, pixel in enumerate(row):
-            ex_i1 = i1 + expand_size - y_top
             ex_i2 = i2 + expand_size - x_left
             window = expandedImage[ex_i1:ex_i1 + y_size, ex_i2:ex_i2 + x_size]
 
@@ -187,32 +190,21 @@ def gradientImage(inImage, operator):
     if (operator == 'sobel'):
         kernel_x = [[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]]
         kernel_y = [[-1, -2, -1], [0, 0, 0], [1, 2, 1]]
-        image_x = apply_1d_kernel(inImage, kernel_x)
-        image_y = apply_1d_kernel(inImage, kernel_y)
+        image_x = filterImage(inImage, kernel_x)
+        image_y = filterImage(inImage, kernel_y)
         return np.sqrt(np.square(image_x) + np.square(image_y))
     elif (operator == 'centraldiff'):
         kernel_x = [[0, 0, 0], [-1, 0, 1], [0, 0, 0]]
         kernel_y = [[0, -1, 0], [0, 0, 0], [0, 1, 0]]
-        image_x = apply_1d_kernel(inImage, kernel_x)
-        image_y = apply_1d_kernel(inImage, kernel_y)
+        image_x = filterImage(inImage, kernel_x)
+        image_y = filterImage(inImage, kernel_y)
         return np.sqrt(np.square(image_x) + np.square(image_y))
     elif (operator == 'prewitt'):
         kernel_x = [[-1, 0, 1], [-1, 0, 1], [-1, 0, 1]]
         kernel_y = [[-1, -1, -1], [0, 0, 0], [1, 1, 1]]
-        image_x = apply_1d_kernel(inImage, kernel_x)
-        image_y = apply_1d_kernel(inImage, kernel_y)
-        return np.sqrt(np.square(image_x) + np.square(image_y))
-    elif (operator == 'roberts'):
-        kernel_x = [[0, 0, 0], [0, 1, 0], [0, 0, -1]]
-        kernel_y = [[0, 0, 0], [0, 0, 1], [0, -1, 0]]
-        image_x = apply_1d_kernel(inImage, kernel_x)
-        image_y = apply_1d_kernel(inImage, kernel_y)
-        return np.sqrt(np.square(image_x) + np.square(image_y))
-    else:
-        raise ValueError()
+        image_x = filterImage(inImage, kernel_x)
+        image_y = filterImage(inImage, kernel_y)            
 
-###########################################################################
-########################### Auxiliary Functions ###########################
 
 def binarize_image(image, threshold=0.7):
     return (image >= threshold).astype(int)
@@ -220,50 +212,57 @@ def binarize_image(image, threshold=0.7):
 def apply_kernel(inImage, kernel, row, col, kernel_size):
     window = inImage[row:row+kernel_size, col:col+kernel_size]
     kernelSum = kernel.sum()
-    return np.multiply(window, kernel).sum()
     return np.divide(np.multiply(window, kernel).sum(), kernelSum)
-
-
-def apply_1d_kernel(inImage, kernel):
-    kernel_size = len(kernel) // 2
-    expandedImage = expandImage(inImage, kernel_size)
-    outImage = np.zeros(inImage.shape)
-    for i1, row in enumerate(inImage):
-        for i2 in range(len(row)):
-            outImage[i1][i2] = (expandedImage[i1+kernel_size][i2:i2+2*kernel_size+1] * kernel).sum()
-    return outImage
+    return np.multiply(window, kernel).sum()
 
 # Expands image by x pixels on each direction by cloning the border
-def expandImage(inImage, pixels):
-    outImage = np.zeros((len(inImage) + pixels*2, len(inImage[0]) + pixels*2))
+def expandImage(inImage, pixels_x, pixels_y=None):
+    if (pixels_y is None):
+        pixels_y = pixels_x
+    
+    outImage = np.zeros((len(inImage) + pixels_y*2, len(inImage[0]) + pixels_x*2))
+    pixels_x = pixels_x
+    pixels_y = pixels_y
+    
     for index_1, row in enumerate(inImage):
         for index_2, pixel in enumerate(row):
-            outImage[index_1 + pixels][index_2 + pixels] = pixel
-    copyRow_top = inImage[0][0:-1]
-    copyRow_bottom = inImage[-1][0:-1]
+            outImage[index_1 + pixels_y][index_2 + pixels_x] = pixel
+    copyRow_top = inImage[0]
+    copyRow_bottom = inImage[-1]
     
-    # Copy top and bottom rows
-    for index in range(pixels):
-        outImage[index][pixels:-pixels-1] = copyRow_top
-        outImage[-index - 1][pixels:-pixels-1] = copyRow_bottom
+    if (pixels_x > 0):
+        # Copy top and bottom rows
+        for index in range(pixels_y):
+            outImage[index][pixels_x:-pixels_x] = copyRow_top
+            outImage[-index - 1][pixels_x:-pixels_x] = copyRow_bottom
+    else:
+        for index in range(pixels_y):
+            outImage[index] = copyRow_top
+            outImage[-index - 1] = copyRow_bottom
     
     t_inImage = inImage.transpose()
-    copyCol_top = t_inImage[0][0:-1]
-    copyCol_bottom = t_inImage[-1][0:-1]
+    copyCol_top = t_inImage[0]
+    copyCol_bottom = t_inImage[-1]
     outImage = outImage.transpose()
     
-    # Copy side columns
-    for index in range(pixels):
-        outImage[index][pixels:-pixels-1] = copyCol_top
-        outImage[-index - 1][pixels:-pixels-1] = copyCol_bottom
-
-    # Copy corners
-    for index_1 in range(pixels+1):
-        for index_2 in range(pixels+1):
-            outImage[index_1][index_2] = inImage[0][0]
-            outImage[index_1][-index_2 - 1] = inImage[0][-1]
-            outImage[-index_1 - 1][index_2] = inImage[-1][0]
-            outImage[-index_1 - 1][-index_2 - 1] = inImage[-1][-1]
+    if (pixels_y > 0):
+        # Copy side columns
+        for index in range(pixels_x):
+            outImage[index][pixels_y:-pixels_y] = copyCol_top
+            outImage[-index - 1][pixels_y:-pixels_y] = copyCol_bottom
+    else:
+        for index in range(pixels_x):
+            outImage[index] = copyCol_top
+            outImage[-index - 1] = copyCol_bottom
+    
+    if (pixels_x > 0 and pixels_y > 0):
+        # Copy corners
+        for index_1 in range(pixels_x+1):
+            for index_2 in range(pixels_y+1):
+                outImage[index_1][index_2] = inImage[0][0]
+                outImage[index_1][-index_2 - 1] = inImage[0][-1]
+                outImage[-index_1 - 1][index_2] = inImage[-1][0]
+                outImage[-index_1 - 1][-index_2 - 1] = inImage[-1][-1]
 
     return outImage.transpose()
 
@@ -355,7 +354,7 @@ if __name__ == '__main__':
                 [1, 1, 3, 1, 1],
                 [1, 1, 2, 1, 1] ]
     kernelBase = [[1, 1, 1], [1, 1, 1], [1, 1, 1]]
-    kernel = kernel2
+    kernel = kernel5
 
     SEcruz = [  [0, 1, 0],
                 [1, 1, 1],
@@ -387,7 +386,7 @@ if __name__ == '__main__':
             # Apartados 3.2
             case '1d_gaussian':
                 sigma = int(sys.argv[j + 1])
-                outImage = apply_1d_kernel(image, gaussKernel1D(sigma))
+                outImage = filterImage(image, gaussKernel1D(sigma))
             case 'filterimage':
                 outImage = filterImage(outImage, kernel)
             case 'gaussian_filter':
@@ -414,7 +413,9 @@ if __name__ == '__main__':
 
             # Print and debug
             case 'show_expanded':
-                outImage = expandImage(outImage, int(sys.argv[j + 1]))
+                expand_x = int(sys.argv[j + 1])
+                expand_y = int(sys.argv[j + 2])
+                outImage = expandImage(outImage, expand_x, expand_y)
             case 'print_gauss_kernel_1d':
                 sigma = int(sys.argv[j + 1])
                 kernel = gaussKernel1D(sigma)
@@ -430,7 +431,7 @@ if __name__ == '__main__':
                 plot_histogram(hist, bins=bins)
             case 'compare_gauss_1d':
                 sigma = int(sys.argv[j + 1])
-                outImage = apply_1d_kernel(image, gaussKernel1D(sigma))
+                outImage = filterImage(image, gaussKernel1D(sigma))
                 refImage = compare_gaussian_1d(image, sigma)
                 compare_images(outImage, refImage)
             case 'compare_gaussian_filter':
