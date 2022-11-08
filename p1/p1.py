@@ -202,7 +202,7 @@ def gradientImage(inImage, operator):
         kernel_x = [[-1, 0, 1], [-1, 0, 1], [-1, 0, 1]]
         kernel_y = [[-1, -1, -1], [0, 0, 0], [1, 1, 1]]
         image_x = filterImage(inImage, kernel_x)
-        image_y = filterImage(inImage, kernel_y)            
+        image_y = filterImage(inImage, kernel_y)
 
 
 def binarize_image(image, threshold=0.7):
@@ -459,6 +459,7 @@ if __name__ == '__main__':
                 outImage = closing(outImage, SE, center)
                 refImage = compare_erosion(compare_dilation(image, SE), SE)
                 compare_images(outImage, refImage)
+
             case 'help':
                 print('Usage: python3 main.py image [bins] [options]')
                 print('Options:')
