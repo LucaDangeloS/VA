@@ -358,11 +358,11 @@ if __name__ == '__main__':
     SEcruz = [  [0, 1, 0],
                 [1, 1, 1],
                 [0, 1, 0]]
-    SEarray = [[1, 1]]
+    SEarray = [[1, 0]]
     SEcuadrado = [  [1, 1],
                     [1, 1]]
     SE = SEarray
-    center = (0, 1)
+    center = (0, 0)
 
     for i in range(len(sys.argv) - args_displc):
         j = i + args_displc
