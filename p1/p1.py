@@ -1,5 +1,6 @@
 #!/usr/bin/python3
 import math
+from time import sleep
 import numpy as np
 import cv2
 import sys
@@ -134,16 +135,15 @@ def erode(inImage, SE, center=[]):
     return image
 
 def dilate(inImage, SE, center=[]):
-    x_size = len(SE[0])
-    y_size = len(SE)
-    expand_size = max(x_size, y_size) + 1
     SE = np.matrix(SE)
+    x_size = SE.shape[0]
+    y_size = SE.shape[1]
+    expand_size = max(x_size, y_size) + 1
 
     if (not center):
         center = [ceil((y_size if (y_size != 1) else 0) / 2), ceil((x_size if (x_size != 1) else 0) / 2)]
     
     if (center[0] > y_size-1 or center[1] > x_size-1):
-        print(center, x_size, y_size)
         raise ValueError()
 
     image = np.zeros(inImage.shape)
@@ -171,15 +171,38 @@ def closing(inImage, SE, center=[]):
     return erode(dilate(inImage, SE, center), SE, center)
 
 def fill(inImage, seeds, SE=[], center=[]):
+    # Innefficient and not working properly with different levels of gray. Have to try different SEs
     if (not SE):
         SE = [[0, 1, 0], [1, 1, 1], [0, 1, 0]]
     if (not center):
         center = [1, 1]
-    image = np.copy(inImage)
+    image = np.zeros(inImage.shape)
+    inImage = binarize_image(inImage)
     for seed in seeds:
-        image[seed[0]][seed[1]] = 1
-    image = dilate(image, SE, center)
-    return np.logical_and(image, np.logical_not(inImage))
+        try:
+            image[seed[0]][seed[1]] = 1
+        except:
+            pass
+
+    def get_new_seeds(prev_image, new_image):
+        return np.argwhere((new_image - prev_image) > 0)
+
+    def recursive_fill(refImage, image, seeds, SE, center):
+        if (len(seeds) == 0):
+            return image
+
+        seeded_image = np.copy(image)
+
+        for seed in seeds:
+            seeded_image[seed[0]][seed[1]] = 1
+
+        seeded_image = dilate(seeded_image, SE, center)
+        seeded_image = np.subtract(seeded_image, refImage)
+        new_seeds = get_new_seeds(image, seeded_image)
+        return recursive_fill(refImage, seeded_image, new_seeds, SE, center)
+
+    return recursive_fill(inImage, image, seeds, SE, center)
+
 
 ########################### Apartados 3.4 ###########################
 
@@ -208,11 +231,6 @@ def gradientImage(inImage, operator):
 def binarize_image(image, threshold=0.7):
     return (image >= threshold).astype(int)
 
-def apply_kernel(inImage, kernel, row, col, kernel_size):
-    window = inImage[row:row+kernel_size, col:col+kernel_size]
-    kernelSum = kernel.sum()
-    return np.divide(np.multiply(window, kernel).sum(), kernelSum)
-    return np.multiply(window, kernel).sum()
 
 # Expands image by x pixels on each direction by cloning the border
 def expandImage(inImage, pixels_x, pixels_y=None):
@@ -361,8 +379,12 @@ if __name__ == '__main__':
     SEarray = [[1, 0]]
     SEcuadrado = [  [1, 1],
                     [1, 1]]
-    SE = SEarray
-    center = (0, 0)
+
+    #### VARIABLES ####
+    SE = SEcruz
+    center = (1, 1)
+    fill_seeds =  [ (2, 2) ]
+    ###################
 
     for i in range(len(sys.argv) - args_displc):
         j = i + args_displc
@@ -409,6 +431,9 @@ if __name__ == '__main__':
                 outImage = opening(outImage, SE, center)
             case 'closing':
                 outImage = closing(outImage, SE, center)
+            case 'fill':
+                seeds = fill_seeds
+                outImage = fill(outImage, seeds, SE, center)
 
             # Print and debug
             case 'show_expanded':
