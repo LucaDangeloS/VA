@@ -172,36 +172,52 @@ def closing(inImage, SE, center=[]):
 
 def fill(inImage, seeds, SE=[], center=[]):
     # Innefficient and not working properly with different levels of gray. Have to try different SEs
-    if (not SE):
+    if not SE:
         SE = [[0, 1, 0], [1, 1, 1], [0, 1, 0]]
-    if (not center):
+    if not center:
         center = [1, 1]
+    SE = np.matrix(SE)  # type: ignore
+    
+    try:
+        SE[center]  # type: ignore
+    except Exception as e:
+        raise ValueError('Center out of SE bounds') from e
+
+    # Invert seeds x and y coordinates
+    seeds = [(y, x) for (x, y) in seeds]
+    #center = np.array(center)  # type: ignore
+
+
+
+    SE_pos = np.where(SE == 1)
+    SE_pos = np.matrix(SE_pos)[:].T - center  # type: ignore
     image = np.zeros(inImage.shape)
-    inImage = binarize_image(inImage)
+    # inImage = binarize_image(inImage, 0.5)
+    # Store initial seeds to keep track of their colors
+    pending_seeds = []
+
     for seed in seeds:
         try:
-            image[seed[0]][seed[1]] = 1
+            image[seed] = 1
+            pending_seeds.append((seed, inImage[seed]))
         except:
             pass
 
-    def get_new_seeds(prev_image, new_image):
-        return np.argwhere((new_image - prev_image) > 0)
+    while (pending_seeds):
+        seed, color = pending_seeds.pop(0)
+        for pos in (SE_pos + seed):
+            # Check if any element in the pos matrix is less than 0
+            if (np.any(pos < 0)):
+                continue
+            n_pos = tuple(np.squeeze(np.asarray(pos)))
+            try:
+                if (image[n_pos] <= color and inImage[n_pos] <= color):
+                    image[n_pos] = 1
+                    pending_seeds.append((n_pos, color))
+            except:
+                pass
 
-    def recursive_fill(refImage, image, seeds, SE, center):
-        if (len(seeds) == 0):
-            return image
-
-        seeded_image = np.copy(image)
-
-        for seed in seeds:
-            seeded_image[seed[0]][seed[1]] = 1
-
-        seeded_image = dilate(seeded_image, SE, center)
-        seeded_image = np.subtract(seeded_image, refImage)
-        new_seeds = get_new_seeds(image, seeded_image)
-        return recursive_fill(refImage, seeded_image, new_seeds, SE, center)
-
-    return recursive_fill(inImage, image, seeds, SE, center)
+    return inImage + image
 
 
 ########################### Apartados 3.4 ###########################
@@ -383,7 +399,7 @@ if __name__ == '__main__':
     #### VARIABLES ####
     SE = SEcruz
     center = (1, 1)
-    fill_seeds =  [ (2, 2) ]
+    fill_seeds =  [ (10, 10) ]
     ###################
 
     for i in range(len(sys.argv) - args_displc):
@@ -486,7 +502,7 @@ if __name__ == '__main__':
                 compare_images(outImage, refImage)
 
             case 'help':
-                print('Usage: python3 main.py image [bins] [options]')
+                print('Usage: python3 main.py image {bins} [options]')
                 print('Options:')
                 print('  adjust: adjust intensity range')
                 print('  histogram: plot histogram')
@@ -495,20 +511,21 @@ if __name__ == '__main__':
                 print('  show: show processed image')
                 print('  1d_gaussian sigma: apply 1D Gaussian filter')
                 print('  filterimage: apply filter to image')
-                print('  gaussian_filter sigma: apply Gaussian filter')
-                print('  median_filter n: apply median filter')
-                print('  highboost factor method param : apply highboost filter')
+                print('  gaussian_filter [sigma]: apply Gaussian filter')
+                print('  median_filter [n]: apply median filter')
+                print('  highboost [factor] [method] [param] : apply highboost filter')
                 print('  erode: erode image')
                 print('  dilate: dilate image')
                 print('  opening: apply opening')
                 print('  closing: apply closing')
+                print('  fill: fill image')
                 print('  show_expanded: expand image')
                 print('  print_gauss_kernel_1d: print 1D Gaussian kernel')
                 print('  check_eq: compare equalize_hist')
                 print('  check_eq_histogram: compare equalize_hist histogram')
                 print('  compare_gauss_1d sigma: compare 1D Gaussian filter')
-                print('  compare_gaussian_filter sigma: compare Gaussian filter')
-                print('  compare_median_filter n: compare median filter')
+                print('  compare_gaussian_filter [sigma]: compare Gaussian filter')
+                print('  compare_median_filter [n]: compare median filter')
                 print('  compare_erosion: compare erosion')
                 print('  compare_dilation: compare dilation')
                 print('  compare_opening: compare opening')
