@@ -364,8 +364,43 @@ def compare_dilation(inImage, SE):
 ##################################################################
 ############################## Main ##############################
 
+def show_help():
+    print('Usage: python3 main.py image {bins} [options]')
+    print('Options:')
+    print('  adjust: adjust intensity range')
+    print('  histogram: plot histogram')
+    print('  equalize: equalize intensity')
+    print('  compare: compare original and processed images')
+    print('  show: show processed image')
+    print('  1d_gaussian sigma: apply 1D Gaussian filter')
+    print('  filterimage: apply filter to image')
+    print('  gaussian_filter [sigma]: apply Gaussian filter')
+    print('  median_filter [n]: apply median filter')
+    print('  highboost [factor] [method] [param] : apply highboost filter')
+    print('  erode: erode image')
+    print('  dilate: dilate image')
+    print('  opening: apply opening')
+    print('  closing: apply closing')
+    print('  fill: fill image')
+    print('  show_expanded: expand image')
+    print('  print_gauss_kernel_1d: print 1D Gaussian kernel')
+    print('  check_eq: compare equalize_hist')
+    print('  check_eq_histogram: compare equalize_hist histogram')
+    print('  compare_gauss_1d sigma: compare 1D Gaussian filter')
+    print('  compare_gaussian_filter [sigma]: compare Gaussian filter')
+    print('  compare_median_filter [n]: compare median filter')
+    print('  compare_erosion: compare erosion')
+    print('  compare_dilation: compare dilation')
+    print('  compare_opening: compare opening')
+    print('  compare_closing: compare closing')
+    print('  help: show this help')
+    exit(0)
+
 if __name__ == '__main__':
-    image = read_image_gray(sys.argv[1])
+    try:
+        image = read_image_gray(sys.argv[1])
+    except:
+        show_help()
 
     try:
         bins = int(sys.argv[2])
@@ -502,36 +537,7 @@ if __name__ == '__main__':
                 compare_images(outImage, refImage)
 
             case 'help':
-                print('Usage: python3 main.py image {bins} [options]')
-                print('Options:')
-                print('  adjust: adjust intensity range')
-                print('  histogram: plot histogram')
-                print('  equalize: equalize intensity')
-                print('  compare: compare original and processed images')
-                print('  show: show processed image')
-                print('  1d_gaussian sigma: apply 1D Gaussian filter')
-                print('  filterimage: apply filter to image')
-                print('  gaussian_filter [sigma]: apply Gaussian filter')
-                print('  median_filter [n]: apply median filter')
-                print('  highboost [factor] [method] [param] : apply highboost filter')
-                print('  erode: erode image')
-                print('  dilate: dilate image')
-                print('  opening: apply opening')
-                print('  closing: apply closing')
-                print('  fill: fill image')
-                print('  show_expanded: expand image')
-                print('  print_gauss_kernel_1d: print 1D Gaussian kernel')
-                print('  check_eq: compare equalize_hist')
-                print('  check_eq_histogram: compare equalize_hist histogram')
-                print('  compare_gauss_1d sigma: compare 1D Gaussian filter')
-                print('  compare_gaussian_filter [sigma]: compare Gaussian filter')
-                print('  compare_median_filter [n]: compare median filter')
-                print('  compare_erosion: compare erosion')
-                print('  compare_dilation: compare dilation')
-                print('  compare_opening: compare opening')
-                print('  compare_closing: compare closing')
-                print('  help: show this help')
-                exit(0)
+                show_help()
 
             case _:
                 pass
