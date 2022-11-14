@@ -225,26 +225,37 @@ def fill(inImage, seeds, SE=[], center=[]):
 def gradientImage(inImage, operator):
     operator = operator.lower()
 
-    if (operator == 'sobel'):
-        kernel_x = [[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]]
-        kernel_y = [[-1, -2, -1], [0, 0, 0], [1, 2, 1]]
-        image_x = filterImage(inImage, kernel_x)
-        image_y = filterImage(inImage, kernel_y)
-        return np.sqrt(np.square(image_x) + np.square(image_y))
+    if (operator == 'roberts'):
+        kernel_x = []
+        kernel_y = []
+        x_component = filterImage(inImage, kernel_x)
+        y_component = filterImage(inImage, kernel_y)
+
+    elif (operator == 'sobel'):
+        kernel_x = []
+        kernel_y = []
+        x_component = filterImage(inImage, kernel_x)
+        y_component = filterImage(inImage, kernel_y)
+
     elif (operator == 'centraldiff'):
-        kernel_x = [[0, 0, 0], [-1, 0, 1], [0, 0, 0]]
-        kernel_y = [[0, -1, 0], [0, 0, 0], [0, 1, 0]]
-        image_x = filterImage(inImage, kernel_x)
-        image_y = filterImage(inImage, kernel_y)
-        return np.sqrt(np.square(image_x) + np.square(image_y))
+        kernel_x = []
+        kernel_y = []
+        x_component = filterImage(inImage, kernel_x)
+        y_component = filterImage(inImage, kernel_y)
+
     elif (operator == 'prewitt'):
-        kernel_x = [[-1, 0, 1], [-1, 0, 1], [-1, 0, 1]]
-        kernel_y = [[-1, -1, -1], [0, 0, 0], [1, 1, 1]]
-        image_x = filterImage(inImage, kernel_x)
-        image_y = filterImage(inImage, kernel_y)
+        kernel_x = []
+        kernel_y = []
+        x_component = filterImage(inImage, kernel_x)
+        y_component = filterImage(inImage, kernel_y)
+
+    else:
+        raise ValueError('Invalid operator')
+    
+    return (x_component, y_component)
 
 def edge_canny(inImage, sigma, tlow, thigh):
-    return "d"
+    return "xd"
 
 #####################################################################
 
