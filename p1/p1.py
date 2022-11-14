@@ -6,9 +6,9 @@ import cv2
 import sys
 import matplotlib.pyplot as plt
 from math import ceil
+# P2: 7
 
 GRAYSCALE_RANGE = 256
-
 #####################################################################
 ########################### Apartados 3.1 ###########################
 
@@ -243,6 +243,10 @@ def gradientImage(inImage, operator):
         image_x = filterImage(inImage, kernel_x)
         image_y = filterImage(inImage, kernel_y)
 
+def edge_canny(inImage, sigma, tlow, thigh):
+    return "d"
+
+#####################################################################
 
 def binarize_image(image, threshold=0.7):
     return (image >= threshold).astype(int)
@@ -367,32 +371,46 @@ def compare_dilation(inImage, SE):
 def show_help():
     print('Usage: python3 main.py image {bins} [options]')
     print('Options:')
-    print('  adjust: adjust intensity range')
     print('  histogram: plot histogram')
+    print('---- Apartados 3.1 ----')
+    print('  adjust: adjust intensity range')
     print('  equalize: equalize intensity')
+    print('-----------------------\n')
+    print('---- Show and compare ----')
     print('  compare: compare original and processed images')
     print('  show: show processed image')
-    print('  1d_gaussian sigma: apply 1D Gaussian filter')
+    print('--------------------------\n')
+    print('---- Apartados 3.2 ----')
     print('  filterimage: apply filter to image')
+    print('  1d_gaussian [sigma]: apply 1D Gaussian filter to image')
+    print('  print_gauss_kernel_1d [sigma]: print 1D Gaussian kernel generated')
     print('  gaussian_filter [sigma]: apply Gaussian filter')
     print('  median_filter [n]: apply median filter')
-    print('  highboost [factor] [method] [param] : apply highboost filter')
+    print('  highboost [factor] [method] [param] : apply highboost filter to image')
+    print('-----------------------\n')
+    print('---- Apartados 3.3 ----')
     print('  erode: erode image')
     print('  dilate: dilate image')
     print('  opening: apply opening')
     print('  closing: apply closing')
     print('  fill: fill image')
-    print('  show_expanded: expand image')
-    print('  print_gauss_kernel_1d: print 1D Gaussian kernel')
+    print('-----------------------\n')
+    print('---- Apartados 3.4 ----')
+    print('  gradient_image [operator]: returns the Gx and Gy components of the gradient')
+    print('  edge_canny [sigma] [tlow] [thigh]: applies the Canny edge detection')
+    print('-----------------------\n\n')
+    print('---- Compare with cv2 functions ----')
     print('  check_eq: compare equalize_hist')
     print('  check_eq_histogram: compare equalize_hist histogram')
-    print('  compare_gauss_1d sigma: compare 1D Gaussian filter')
+    print('  compare_gauss_1d [sigma]: compare 1D Gaussian filter applied to image')
     print('  compare_gaussian_filter [sigma]: compare Gaussian filter')
     print('  compare_median_filter [n]: compare median filter')
     print('  compare_erosion: compare erosion')
     print('  compare_dilation: compare dilation')
     print('  compare_opening: compare opening')
     print('  compare_closing: compare closing')
+    print('------------------------------------')
+    print('  show_expanded: show expanded image')
     print('  help: show this help')
     exit(0)
 
@@ -450,11 +468,6 @@ if __name__ == '__main__':
             case 'equalize':
                 outImage = equalizeIntensity(outImage, nbins=bins)
 
-            case 'compare':
-                compare_images(image, outImage)
-            case 'show':
-                show_image(outImage)
-
             # Apartados 3.2
             case '1d_gaussian':
                 sigma = int(sys.argv[j + 1])
@@ -486,7 +499,20 @@ if __name__ == '__main__':
                 seeds = fill_seeds
                 outImage = fill(outImage, seeds, SE, center)
 
+            # Apartados 3.4
+            case 'gradient_image':
+                outImage = gradientImage(outImage, SE, center)
+            case 'edge_canny':
+                sigma = int(sys.argv[j + 1])
+                tlow = int(sys.argv[j + 2])
+                thigh = int(sys.argv[j + 3])
+                outImage = edgeCanny(outImage, sigma, tlow, thigh)
+
             # Print and debug
+            case 'compare':
+                compare_images(image, outImage)
+            case 'show':
+                show_image(outImage)
             case 'show_expanded':
                 expand_x = int(sys.argv[j + 1])
                 expand_y = int(sys.argv[j + 2])
