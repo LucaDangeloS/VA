@@ -262,14 +262,14 @@ def gradientImage(inImage, operator):
 def edgeCanny(inImage, sigma, tlow, thigh):
     image = gaussianFilter(inImage, sigma)
     Gx, Gy = gradientImage(image, 'Sobel')
-    umbral = 30/255
+    umbral = 20/255
     Gx[abs(Gx) < umbral] = 0
     Gy[abs(Gy) < umbral] = 0
     angle_bins = 8
     angle = np.arctan2(Gy*360, Gx*360)
     angle = np.rad2deg(angle)
     print(angle)
-    return angle
+    return abs(Gx) + abs(Gy)
 
 #####################################################################
 
