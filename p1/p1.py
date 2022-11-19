@@ -261,17 +261,57 @@ def gradientImage(inImage, operator):
 
 def edgeCanny(inImage, sigma, tlow, thigh):
     image = gaussianFilter(inImage, sigma)
+
     Gx, Gy = gradientImage(image, 'Sobel')
+    edge_intensities = np.sqrt(Gx**2 + Gy**2)
+
+    # Umbral de intensidad
     umbral = 20/255
     Gx[abs(Gx) < umbral] = 0
     Gy[abs(Gy) < umbral] = 0
-    angle_bins = 8
-    angle = np.arctan2(Gy*360, Gx*360)
-    angle = np.rad2deg(angle)
-    print(angle)
-    return abs(Gx) + abs(Gy)
+
+    noMax = noMaxSuppression(Gx, Gy, edge_intensities, 4)
+    # tlow thigh
+    # hysterisis
+
+    return noMax
 
 #####################################################################
+def noMaxSuppression(Gx, Gy, intensities, vinicity):
+    if vinicity not in [4, 8]:
+        raise ValueError('Invalid number of directions')
+    bin_range = 360 / vinicity
+    image = np.zeros(Gx.shape)
+
+    angles = np.rad2deg(np.arctan2(Gy*100, Gx*100)) + 180
+    angles = np.round((angles / bin_range) % vinicity)
+    if (vinicity == 4):
+        angles = angles * 2
+    angles = angles % 4
+
+    for i1, row in enumerate(intensities):
+        for i2, pixel in enumerate(row):
+            try:
+                p1, p2 = 255, 255
+
+                if (angles[i1, i2] == 0):
+                    p1 = intensities[i1, i2+1]
+                    p2 = intensities[i1, i2-1]
+                elif (angles[i1, i2] == 1):
+                    p1 = intensities[i1-1, i2-1]
+                    p2 = intensities[i1+1, i2+1]
+                elif (angles[i1, i2] == 2):
+                    p1 = intensities[i1-1, i2]
+                    p2 = intensities[i1+1, i2]
+                elif (angles[i1, i2] == 3):
+                    p1 = intensities[i1+1, i2-1]
+                    p2 = intensities[i1-1, i2+1]
+                
+                image[i1, i2] = pixel if (pixel >= p1 and pixel >= p2) else 0
+            except IndexError:
+                pass
+    return image
+
 
 def binarize_image(image, threshold=0.7):
     return (image >= threshold).astype(int)
