@@ -65,7 +65,7 @@ def filterImage(inImage, kernel):
 
 
 def gaussKernel1D(sigma):
-    kernel_limits = 3*sigma
+    kernel_limits = int(3*sigma)
     N = 2*(kernel_limits) + 1
     kernel = np.zeros(N)
     for x in range(-kernel_limits, kernel_limits + 1):
@@ -171,7 +171,6 @@ def closing(inImage, SE, center=[]):
     return erode(dilate(inImage, SE, center), SE, center)
 
 def fill(inImage, seeds, SE=[], center=[]):
-    # Innefficient and not working properly with different levels of gray. Have to try different SEs
     if not SE:
         SE = [[0, 1, 0], [1, 1, 1], [0, 1, 0]]
     if not center:
@@ -226,36 +225,51 @@ def gradientImage(inImage, operator):
     operator = operator.lower()
 
     if (operator == 'roberts'):
-        kernel_x = []
-        kernel_y = []
-        x_component = filterImage(inImage, kernel_x)
-        y_component = filterImage(inImage, kernel_y)
-
-    elif (operator == 'sobel'):
-        kernel_x = []
-        kernel_y = []
-        x_component = filterImage(inImage, kernel_x)
-        y_component = filterImage(inImage, kernel_y)
-
-    elif (operator == 'centraldiff'):
-        kernel_x = []
-        kernel_y = []
-        x_component = filterImage(inImage, kernel_x)
-        y_component = filterImage(inImage, kernel_y)
+        kernel_x = [[-1, 0], 
+                    [0, 1]]
+        kernel_y = [[0, -1], 
+                    [1, 0]]
 
     elif (operator == 'prewitt'):
-        kernel_x = []
-        kernel_y = []
-        x_component = filterImage(inImage, kernel_x)
-        y_component = filterImage(inImage, kernel_y)
+        kernel_x = [[-1, 0, 1], 
+                    [-1, 0, 1], 
+                    [-1, 0, 1]]
+        kernel_y = [[-1, -1, -1], 
+                    [0, 0, 0], 
+                    [1, 1, 1]]
+
+    elif (operator == 'sobel'):
+        kernel_x = [[-1, 0, 1], 
+                    [-2, 0, 2], 
+                    [-1, 0, 1]]
+        kernel_y = [[-1, -2, -1], 
+                    [0, 0, 0], 
+                    [1, 2, 1]]
+
+    elif (operator == 'centraldiff'):
+        kernel_x = [-1, 0, 1]
+        kernel_y = [[-1], [0], [1]]
 
     else:
         raise ValueError('Invalid operator')
-    
+
+    x_component = filterImage(inImage, kernel_x)
+    y_component = filterImage(inImage, kernel_y)
+
+
     return (x_component, y_component)
 
-def edge_canny(inImage, sigma, tlow, thigh):
-    return "xd"
+def edgeCanny(inImage, sigma, tlow, thigh):
+    image = gaussianFilter(inImage, sigma)
+    Gx, Gy = gradientImage(image, 'Sobel')
+    umbral = 30/255
+    Gx[abs(Gx) < umbral] = 0
+    Gy[abs(Gy) < umbral] = 0
+    angle_bins = 8
+    angle = np.arctan2(Gy*360, Gx*360)
+    angle = np.rad2deg(angle)
+    print(angle)
+    return angle
 
 #####################################################################
 
@@ -389,6 +403,7 @@ def show_help():
     print('-----------------------\n')
     print('---- Show and compare ----')
     print('  compare: compare original and processed images')
+    print('  show_gradients: shows the Gx and Gy gradients of gradient_image')
     print('  show: show processed image')
     print('--------------------------\n')
     print('---- Apartados 3.2 ----')
@@ -439,6 +454,7 @@ if __name__ == '__main__':
         args_displc = 1
 
     outImage = image
+    gradientX, gradientY = image, image
 
     kernel2 = [ [1, 4],
                 [1, 4] ]
@@ -481,12 +497,12 @@ if __name__ == '__main__':
 
             # Apartados 3.2
             case '1d_gaussian':
-                sigma = int(sys.argv[j + 1])
+                sigma = float(sys.argv[j + 1])
                 outImage = filterImage(image, gaussKernel1D(sigma))
             case 'filterimage':
                 outImage = filterImage(outImage, kernel)
             case 'gaussian_filter':
-                sigma = int(sys.argv[j + 1])
+                sigma = float(sys.argv[j + 1])
                 outImage = gaussianFilter(outImage, sigma)
             case 'median_filter':
                 n = int(sys.argv[j + 1])
@@ -512,16 +528,19 @@ if __name__ == '__main__':
 
             # Apartados 3.4
             case 'gradient_image':
-                outImage = gradientImage(outImage, SE, center)
+                operator = sys.argv[j + 1]
+                gradientX, gradientY = gradientImage(outImage, operator)
             case 'edge_canny':
-                sigma = int(sys.argv[j + 1])
-                tlow = int(sys.argv[j + 2])
-                thigh = int(sys.argv[j + 3])
+                sigma = float(sys.argv[j + 1])
+                tlow = float(sys.argv[j + 2])
+                thigh = float(sys.argv[j + 3])
                 outImage = edgeCanny(outImage, sigma, tlow, thigh)
 
             # Print and debug
             case 'compare':
                 compare_images(image, outImage)
+            case 'show_gradients':
+                compare_images(gradientX, gradientY)
             case 'show':
                 show_image(outImage)
             case 'show_expanded':
@@ -529,7 +548,7 @@ if __name__ == '__main__':
                 expand_y = int(sys.argv[j + 2])
                 outImage = expandImage(outImage, expand_x, expand_y)
             case 'print_gauss_kernel_1d':
-                sigma = int(sys.argv[j + 1])
+                sigma = float(sys.argv[j + 1])
                 kernel = gaussKernel1D(sigma)
                 print(kernel, kernel[kernel.size//2], kernel.size, kernel.sum())
                 plt.plot(np.arange(-sigma*3, sigma*3+1), kernel)
