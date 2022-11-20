@@ -42,7 +42,7 @@ def equalizeIntensity(inImage, nbins=256):
     n_accum_hist_m = (n_accum_hist_m - n_accum_hist_m.min()) / interval
 
     n_accum_hist = np.ma.filled(n_accum_hist_m, 0)
-    outImage = n_accum_hist[(inImage * nbins).astype(int)]
+    outImage = n_accum_hist[(inImage * (nbins - 1)).astype(int)]
 
     return outImage
 
@@ -271,12 +271,28 @@ def edgeCanny(inImage, sigma, tlow, thigh):
     Gy[abs(Gy) < umbral] = 0
 
     noMax = noMaxSuppression(Gx, Gy, edge_intensities, 4)
-    # tlow thigh
-    # hysterisis
-
-    return noMax
+    
+    # thresholding with hysteresis
+    image = hysteresis(noMax * 255, tlow, thigh)
+    
+    return image
 
 #####################################################################
+def hysteresis(inImage, tlow=0, thigh=255):
+    image = inImage
+    tmid = (tlow + thigh) // 2
+    image[image < tlow] = 0
+    image[image > thigh] = 255
+    image[(image >= tlow) & (image <= thigh)] = tmid
+
+    for i1, row in enumerate(image):
+        for i2, pixel in enumerate(row):
+            try:
+                # Implementar lista de puntos por visitar/visitados
+            except IndexError:
+                pass
+    return image
+
 def noMaxSuppression(Gx, Gy, intensities, vinicity):
     if vinicity not in [4, 8]:
         raise ValueError('Invalid number of directions')
@@ -407,6 +423,9 @@ def show_image(image):
     plt.imshow(image, cmap='gray', vmin=0, vmax=1)
     plt.show()
 
+def save_image(image):
+    cv2.imwrite('out.png', image*255)
+
 ##### Methods for checking if functions were done correctly #####
 
 def compare_equalize_hist(filename):
@@ -477,6 +496,7 @@ def show_help():
     print('  compare_closing: compare closing')
     print('------------------------------------')
     print('  show_expanded: show expanded image')
+    print('  save: save output image')
     print('  help: show this help')
     exit(0)
 
@@ -593,7 +613,9 @@ if __name__ == '__main__':
                 print(kernel, kernel[kernel.size//2], kernel.size, kernel.sum())
                 plt.plot(np.arange(-sigma*3, sigma*3+1), kernel)
                 plt.show()
-                
+            case 'save':
+                save_image(outImage)
+
             # Compare with library functions
             case 'check_eq':
                 compare_images(outImage, compare_equalize_hist(sys.argv[1]))
