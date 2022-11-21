@@ -265,30 +265,26 @@ def edgeCanny(inImage, sigma, tlow, thigh):
     Gx, Gy = gradientImage(image, 'Sobel')
     edge_intensities = np.sqrt(Gx**2 + Gy**2)
 
-    # Umbral de intensidad
-    umbral = 20/255
-    Gx[abs(Gx) < umbral] = 0
-    Gy[abs(Gy) < umbral] = 0
-
     noMax = noMaxSuppression(Gx, Gy, edge_intensities, 4)
     
     # thresholding with hysteresis
-    image = hysteresis(noMax * 255, tlow, thigh)
+    image = hysteresis(noMax, tlow, thigh)
     
     return image
 
 #####################################################################
-def hysteresis(inImage, tlow=0, thigh=255):
+def hysteresis(inImage, tlow=0, thigh=1):
     image = inImage
     tmid = (tlow + thigh) // 2
     image[image < tlow] = 0
-    image[image > thigh] = 255
+    image[image > thigh] = 1
     image[(image >= tlow) & (image <= thigh)] = tmid
 
     for i1, row in enumerate(image):
         for i2, pixel in enumerate(row):
             try:
                 # Implementar lista de puntos por visitar/visitados
+                print("dddaa")
             except IndexError:
                 pass
     return image
