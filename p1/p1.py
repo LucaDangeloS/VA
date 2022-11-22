@@ -275,18 +275,31 @@ def edgeCanny(inImage, sigma, tlow, thigh):
 #####################################################################
 def hysteresis(inImage, tlow=0, thigh=1):
     image = inImage
-    tmid = (tlow + thigh) // 2
+    tmid = (tlow + thigh) / 2
     image[image < tlow] = 0
     image[image > thigh] = 1
     image[(image >= tlow) & (image <= thigh)] = tmid
+    
+    # get list of positions where value is 1
+    border_seeds = np.where(image == 1)
+    border_seeds = np.matrix(border_seeds)[:].T
+    # Convert to list
+    border_seeds = [tuple(np.squeeze(np.asarray(pos))) for pos in border_seeds]
 
-    for i1, row in enumerate(image):
-        for i2, pixel in enumerate(row):
-            try:
-                # Implementar lista de puntos por visitar/visitados
-                print("dddaa")
-            except IndexError:
-                pass
+    while(border_seeds):
+        try:
+            seed = border_seeds.pop(0)
+            for i in range(-1, 2):
+                for j in range(-1, 2):
+                    pos = (seed[0] + i, seed[1] + j)
+                    if (image[pos] == tmid):
+                        image[pos] = 1
+                        border_seeds.append(pos)
+            pass
+        except IndexError:
+            pass
+    image[image == tmid] = 0
+
     return image
 
 def noMaxSuppression(Gx, Gy, intensities, vinicity):
