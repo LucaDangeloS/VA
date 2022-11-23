@@ -6,7 +6,7 @@ import cv2
 import sys
 import matplotlib.pyplot as plt
 from math import ceil
-# P2: 7 
+# P2: 7
 
 GRAYSCALE_RANGE = 256
 #####################################################################
