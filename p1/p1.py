@@ -268,9 +268,9 @@ def edgeCanny(inImage, sigma, tlow, thigh):
     noMax = noMaxSuppression(Gx, Gy, edge_intensities, 4)
     
     # thresholding with hysteresis
-    image = hysteresis(noMax, tlow, thigh)
+    # image = hysteresis(noMax, tlow, thigh)
     
-    return image
+    return noMax
 
 #####################################################################
 def hysteresis(inImage, tlow=0, thigh=1):
@@ -302,37 +302,68 @@ def hysteresis(inImage, tlow=0, thigh=1):
 
     return image
 
-def noMaxSuppression(Gx, Gy, intensities, vinicity):
-    if vinicity not in [4, 8]:
+def noMaxSuppression(Gx, Gy, intensities, vicinity):
+    if vicinity not in [4, 8]:
         raise ValueError('Invalid number of directions')
-    bin_range = 360 / vinicity
+    bin_range = 360 / vicinity
     image = np.zeros(Gx.shape)
 
     angles = np.rad2deg(np.arctan2(Gy*100, Gx*100)) + 180
-    angles = np.round((angles / bin_range) % vinicity)
-    if (vinicity == 4):
+    angles = np.round((angles / bin_range) % vicinity)
+    if (vicinity == 4):
         angles = angles * 2
     angles = angles % 4
 
+    def expand(pixel_pos, orientation, y_increment, x_increment):
+        try:
+            pos_x = pixel_pos[1]
+            pos_y = pixel_pos[0]
+            border_pixels = []
+
+            while (angles[pos_x + x_increment, pos_y + y_increment] == orientation):
+                pos_x += x_increment
+                pos_y += y_increment
+                border_pixels.append((pos_y, pos_x))
+            
+            return border_pixels
+        except IndexError:
+            pass
+
+    def segregate_max(pixel_list):
+        pixel_values = np.array([intensities[pixel] for pixel in pixel_list])
+        max_idx = np.argmax(pixel_values)
+        print(max_idx)
+        np.delete(pixel_list, max_idx)
+        return (max_idx, pixel_list)
+    
     for i1, row in enumerate(intensities):
         for i2, pixel in enumerate(row):
             try:
-                p1, p2 = 255, 255
-
                 if (angles[i1, i2] == 0):
-                    p1 = intensities[i1, i2+1]
-                    p2 = intensities[i1, i2-1]
+                    y_incr = 0
+                    x_incr = 1
+                    orientation = 0
                 elif (angles[i1, i2] == 1):
-                    p1 = intensities[i1-1, i2-1]
-                    p2 = intensities[i1+1, i2+1]
+                    y_incr = 1
+                    x_incr = 1
+                    orientation = 1
                 elif (angles[i1, i2] == 2):
-                    p1 = intensities[i1-1, i2]
-                    p2 = intensities[i1+1, i2]
+                    y_incr = 1
+                    x_incr = 0
+                    orientation = 2
                 elif (angles[i1, i2] == 3):
-                    p1 = intensities[i1+1, i2-1]
-                    p2 = intensities[i1-1, i2+1]
+                    y_incr = 1
+                    x_incr = 1
+                    orientation = 3
                 
-                image[i1, i2] = pixel if (pixel >= p1 and pixel >= p2) else 0
+                active_border = [(i1, i2)]
+                active_border.append(expand((i1, i2), orientation, y_incr, x_incr))
+                active_border.append(expand((i1, i2), orientation, -y_incr, -x_incr))
+                
+                max_idx, nonMax_values = segregate_max(active_border)
+                intensities[nonMax_values[:, 0], nonMax_values[:, 1]] = 0
+                image[max_idx] = 1
+
             except IndexError:
                 pass
     return image
