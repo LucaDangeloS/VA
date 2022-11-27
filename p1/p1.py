@@ -266,11 +266,11 @@ def edgeCanny(inImage, sigma, tlow, thigh):
     edge_intensities = np.sqrt(Gx**2 + Gy**2)
 
     noMax = noMaxSuppression(Gx, Gy, edge_intensities, 4)
-    
+    show_image(noMax)
     # thresholding with hysteresis
-    # image = hysteresis(noMax, tlow, thigh)
+    image = hysteresis(noMax, tlow, thigh)
     
-    return noMax
+    return image
 
 #####################################################################
 def hysteresis(inImage, tlow=0, thigh=1):
@@ -306,8 +306,7 @@ def noMaxSuppression(Gx, Gy, intensities, vicinity):
     if vicinity not in [4, 8]:
         raise ValueError('Invalid number of directions')
     bin_range = 360 / vicinity
-    image = np.zeros(Gx.shape)
-
+    
     angles = np.rad2deg(np.arctan2(Gy*100, Gx*100)) + 180
     angles = np.round((angles / bin_range) % vicinity)
     if (vicinity == 4):
@@ -320,53 +319,57 @@ def noMaxSuppression(Gx, Gy, intensities, vicinity):
             pos_y = pixel_pos[0]
             border_pixels = []
 
-            while (angles[pos_x + x_increment, pos_y + y_increment] == orientation):
+            pos_x += x_increment
+            pos_y += y_increment
+
+            # Increase while the orientation is the same
+            while (pos_x >= 0 and pos_y >= 0 and angles[pos_y, pos_x] == orientation):
+                border_pixels.append((pos_y, pos_x))
                 pos_x += x_increment
                 pos_y += y_increment
-                border_pixels.append((pos_y, pos_x))
             
             return border_pixels
         except IndexError:
-            pass
+            return border_pixels
 
     def segregate_max(pixel_list):
-        pixel_values = np.array([intensities[pixel] for pixel in pixel_list])
+        # Get the max border pixel and return the list of the rest
+        pixel_values = [intensities[pixel] for pixel in pixel_list]
         max_idx = np.argmax(pixel_values)
-        print(max_idx)
-        np.delete(pixel_list, max_idx)
-        return (max_idx, pixel_list)
+        image_max = pixel_list[max_idx]
+        del pixel_list[max_idx]
+        return (image_max, pixel_list)
     
     for i1, row in enumerate(intensities):
         for i2, pixel in enumerate(row):
-            try:
-                if (angles[i1, i2] == 0):
-                    y_incr = 0
-                    x_incr = 1
-                    orientation = 0
-                elif (angles[i1, i2] == 1):
-                    y_incr = 1
-                    x_incr = 1
-                    orientation = 1
-                elif (angles[i1, i2] == 2):
-                    y_incr = 1
-                    x_incr = 0
-                    orientation = 2
-                elif (angles[i1, i2] == 3):
-                    y_incr = 1
-                    x_incr = 1
-                    orientation = 3
-                
-                active_border = [(i1, i2)]
-                active_border.append(expand((i1, i2), orientation, y_incr, x_incr))
-                active_border.append(expand((i1, i2), orientation, -y_incr, -x_incr))
-                
-                max_idx, nonMax_values = segregate_max(active_border)
-                intensities[nonMax_values[:, 0], nonMax_values[:, 1]] = 0
-                image[max_idx] = 1
+            if (pixel == 0):
+                continue
+            if (angles[i1, i2] == 0):
+                y_incr = 0
+                x_incr = 1
+                orientation = 0
+            elif (angles[i1, i2] == 1):
+                y_incr = 1
+                x_incr = 1
+                orientation = 1
+            elif (angles[i1, i2] == 2):
+                y_incr = 1
+                x_incr = 0
+                orientation = 2
+            elif (angles[i1, i2] == 3):
+                y_incr = 1
+                x_incr = 1
+                orientation = 3
+            
+            active_border = [(i1, i2)]
+            active_border += expand((i1, i2), orientation, y_incr, x_incr)
+            active_border += expand((i1, i2), orientation, -y_incr, -x_incr)
+            max_idx, nonMax_values = segregate_max(active_border)
+            nonMax_values = tuple(np.array(nonMax_values).T)
+            if nonMax_values:
+                intensities[nonMax_values] = 0
 
-            except IndexError:
-                pass
-    return image
+    return intensities
 
 
 def binarize_image(image, threshold=0.7):
