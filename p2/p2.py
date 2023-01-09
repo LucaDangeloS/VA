@@ -10,7 +10,7 @@ H_PATH = SET_PATH + 'H/'
 GT_PATH = SET_PATH + 'Gt/'
 ORIG_PATH = SET_PATH + 'Orig/'
 NORM_PATH = SET_PATH + 'Norm/'
-IMAGE_ID = 1
+IMAGE_ID = 2
 
 # ------------------------------ Display functions ------------------------------ #
 
@@ -39,10 +39,8 @@ def overlay_3channel(alpha, mask, image_gt):
         cv2.imshow('Overlay', overlay)
         key = cv2.waitKeyEx()
         if key == 2490368:
-            print('Up')
             alpha += 0.1
         elif key == 2621440:
-            print('Down')
             alpha -= 0.1
         elif key == 27:
             control = False
@@ -106,18 +104,21 @@ def fine_tune_morph(image, opening_kernel = (14, 14), closing_kernel = (5, 5), d
 
     return mask
 
+def shrink_mask(mask, distanceThreshold = 0.6):
+    dist = cv2.distanceTransform(mask, cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
+    ret, dist2 = cv2.threshold(dist, distanceThreshold * np.median(dist), 255, cv2.THRESH_BINARY)
+    dist2 = np.uint8(dist2)
+    # cv2.imshow('Color map', mask_H_retouched) 
+    # cv2.waitKey(0)
+    return dist2
 
-def extract_watershed_markers(mask, distanceThreshold = 0.2, debug = False):
+def extract_watershed_markers(mask, shrink = (False, 0.6) , debug = False):
     '''
     mask: Binary Image
     '''
-    dist = cv2.distanceTransform(mask, cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
-    ret, dist2 = cv2.threshold(dist, distanceThreshold*dist.max(), 255, cv2.THRESH_BINARY)
-    dist2 = np.uint8(dist2)
-    mask = dist2
-    # cv2.imshow('Color map', mask_H_retouched)
-    # cv2.waitKey(0)
-
+    if (shrink[0]):
+        mask = shrink_mask(mask, shrink[1])
+    
     # Countours aproximation
     markers = np.zeros(mask.shape, dtype=np.int32)
     cnts, hierarchy = cv2.findContours(mask.copy(), cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
@@ -181,7 +182,7 @@ def process_color_regions(color_mask, source_image, distanceThreshold, debug = F
         mask[idx] = 255
         
         # Extract watershed markers for the current color region
-        markers = extract_watershed_markers(mask, distanceThreshold, debug)
+        markers = extract_watershed_markers(mask, (False, 0.0), debug)
         
         # Apply watershed algorithm to the current color region
         labels = cv2.watershed(source_image, markers)
@@ -213,8 +214,8 @@ if __name__ == '__main__':
     opening_k = (14, 14)
     closing_k = (5, 5)
 
-    watershed_markers = extract_watershed_markers(fine_tune_morph(mask_H, opening_k, closing_k), cells_threshold, False)
-    bg_watershed_markers = extract_watershed_markers(mask_E, bg_threshold, False)
+    watershed_markers = extract_watershed_markers(fine_tune_morph(mask_H, opening_k, closing_k), (True, cells_threshold), debug=False)
+    bg_watershed_markers = extract_watershed_markers(mask_E, debug=False) # Not make transform?
 
     bg_max_marker = bg_watershed_markers.max()
     max_marker = watershed_markers.max()
@@ -227,14 +228,11 @@ if __name__ == '__main__':
     markers[bg_watershed_markers_indexes] = bg_watershed_markers[bg_watershed_markers_indexes]
     markers[watershed_markers_indexes] = watershed_markers[watershed_markers_indexes] + bg_max_marker
 
-    # # Regions that intersect are set to 0
-    # intersection = [i for i in watershed_markers_indexes if i in bg_watershed_markers_indexes]
-    # markers[intersection] = 0
-    # markers[markers <= bg_max_marker] = 0
+    # Debug: Only 1 watershed
+    markers = watershed_markers
+    bg_max_marker = 0
 
-    # markers = watershed_markers
-
-    color_map = watershed_segmentation(image_H, markers, bg_max_marker, True)
+    color_map = watershed_segmentation(image_H, markers, bg_max_marker, False)
     # color_map = process_color_regions(color_map, image_H, 0.1, True)
     overlay_3channel(0.7, color_map, image_H)
     cv2.destroyAllWindows()
