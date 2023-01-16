@@ -106,7 +106,7 @@ def fine_tune_morph(image, opening_kernel = (14, 14), closing_kernel = (5, 5), d
 
 def shrink_mask(mask, distanceThreshold = 0.6):
     dist = cv2.distanceTransform(mask, cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
-    ret, dist2 = cv2.threshold(dist, distanceThreshold * np.median(dist), 255, cv2.THRESH_BINARY)
+    ret, dist2 = cv2.threshold(dist, distanceThreshold * np.mean(dist), 255, cv2.THRESH_BINARY)
     dist2 = np.uint8(dist2)
     # cv2.imshow('Color map', mask_H_retouched) 
     # cv2.waitKey(0)
@@ -210,7 +210,6 @@ if __name__ == '__main__':
     threshold_E, mask_E = cv2.threshold(gray_E, 0, 255, cv2.THRESH_BINARY_INV+cv2.THRESH_OTSU)
 
     cells_threshold = 0.08
-    bg_threshold = 0.15
     opening_k = (14, 14)
     closing_k = (5, 5)
 
@@ -229,8 +228,8 @@ if __name__ == '__main__':
     markers[watershed_markers_indexes] = watershed_markers[watershed_markers_indexes] + bg_max_marker
 
     # Debug: Only 1 watershed
-    markers = watershed_markers
-    bg_max_marker = 0
+    # markers = watershed_markers
+    # bg_max_marker = 0
 
     color_map = watershed_segmentation(image_H, markers, bg_max_marker, False)
     # color_map = process_color_regions(color_map, image_H, 0.1, True)
