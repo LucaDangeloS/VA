@@ -3,6 +3,12 @@ from skimage import io
 from skimage.measure import regionprops, label
 import numpy as np
 import matplotlib.pyplot as plt
+import napari_segment_blobs_and_things_with_membranes as nsbatwm
+import pyclesperanto_prototype as cle
+from skimage.measure import regionprops
+import xml.etree.ElementTree as ET
+from scipy.spatial.distance import cdist
+import pandas as pd
 
 SET_PATH = './Set/'
 E_PATH = SET_PATH + 'E/'
@@ -10,7 +16,6 @@ H_PATH = SET_PATH + 'H/'
 GT_PATH = SET_PATH + 'Gt/'
 ORIG_PATH = SET_PATH + 'Orig/'
 NORM_PATH = SET_PATH + 'Norm/'
-IMAGE_ID = 2
 
 # ------------------------------ Display functions ------------------------------ #
 
@@ -23,12 +28,14 @@ def overlay_1channel(alpha, mask, image_gt):
         cv2.imshow('Overlay', overlay)
         key = cv2.waitKeyEx()
         if key == 2490368:
-            print('Up')
+            # print('Up')
             alpha += 0.1
         elif key == 2621440:
-            print('Down')
+            # print('Down')
             alpha -= 0.1
-        elif key == 27:
+        elif key == ord('i'):
+            alpha = 0 if alpha > 0 else 1
+        else:
             control = False
 
 def overlay_3channel(alpha, mask, image_gt):
@@ -42,7 +49,9 @@ def overlay_3channel(alpha, mask, image_gt):
             alpha += 0.1
         elif key == 2621440:
             alpha -= 0.1
-        elif key == 27:
+        elif key == ord('i'):
+            alpha = 0 if alpha > 0 else 1
+        else:
             control = False
 
 def test_threshold(threshold):
@@ -54,92 +63,28 @@ def test_threshold(threshold):
         cv2.waitKey(0)
         key = cv2.waitKeyEx()
         if key == 2490368:
-            print(f'Threshold Up: {threshold}')
+            # print(f'Threshold Up: {threshold}')
             threshold += 1
         elif key == 2621440:
-            print(f'Threshold Down: {threshold}')
+            # print(f'Threshold Down: {threshold}')
             threshold -= 1
-        elif key == 27:
+        else:
             control = False
 
-
-# ------------------------------ Ground Truth validation functions ------------------------------ #
-#TODO
-def get_gt_metrics(image_gt):
-    # Convert the image to grayscale
-    gt_gray = cv2.cvtColor(image_gt, cv2.COLOR_BGR2GRAY)
-
-    # Threshold the grayscale image to create a binary image
-    ret, gt_threshold = cv2.threshold(gt_gray, 0, 255, cv2.THRESH_BINARY+cv2.THRESH_OTSU)
-
-    contours, hierarchy = cv2.findContours(gt_gray, cv2.RETR_LIST, cv2.CHAIN_APPROX_TC89_KCOS)
-
-    # Draw the contours on the original image
-    cv2.drawContours(image_gt, contours, -1, (0, 0, 255), 1)
-
-    # Display the resulting image
-    cv2.imshow("Ground Truth", image_gt)
-    cv2.waitKey(0)
-
-    # Label the connected components in the binary image
-    num_labels, labels, stats, centroids = cv2.connectedComponentsWithStats(gt_threshold)
-    num_nuclei = np.max(labels)
-
-    return num_nuclei
-
-
 # ------------------------------ Image processing functions ------------------------------ #
-def fine_tune_morph(image, opening_kernel = (14, 14), closing_kernel = (5, 5), debug = False):
-    mask = image
-    # Closing
-    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, opening_kernel)
-    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel, iterations=1)
-    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, closing_kernel)
-    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel, iterations=1)
-    # Opening
+# --- Leftovers --- #
 
-    if (debug):
-        cv2.imshow('Mask', mask)
-        cv2.waitKey(0)
+def morph_H_channel(img):
+    H = img
+    n = 4
+    kernel2 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n))
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(n/2), int(n/2)))
 
-    return mask
-
-def shrink_mask(mask, distanceThreshold = 0.6):
-    dist = cv2.distanceTransform(mask, cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
-    ret, dist2 = cv2.threshold(dist, distanceThreshold * np.mean(dist), 255, cv2.THRESH_BINARY)
-    dist2 = np.uint8(dist2)
-    # cv2.imshow('Color map', mask_H_retouched) 
-    # cv2.waitKey(0)
-    return dist2
-
-def extract_watershed_markers(mask, shrink = (False, 0.6) , debug = False):
-    '''
-    mask: Binary Image
-    '''
-    if (shrink[0]):
-        mask = shrink_mask(mask, shrink[1])
+    H = cv2.morphologyEx(H, cv2.MORPH_OPEN, kernel2, iterations=1)
+    H = cv2.morphologyEx(H, cv2.MORPH_CLOSE, kernel2, iterations=1)
+    H = cv2.erode(H, kernel2, iterations=3)
     
-    # Countours aproximation
-    markers = np.zeros(mask.shape, dtype=np.int32)
-    cnts, hierarchy = cv2.findContours(mask.copy(), cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
-
-    # Create marker image
-    for i in range(len(cnts)):
-        cv2.drawContours(markers, cnts, i, i, -1)
-    
-    # Convert to u8 and show markers image
-    
-    if (debug):
-        markers_view = np.uint8(markers)
-        cv2.imshow('Markers', markers_view)
-        cv2.waitKey(0)
-
-    # # Add one to all labels so that sure background is not 0, but 1
-    # markers = markers+1
-    # # Now, mark the region of unknown with zero
-    # markers[dist2 == 0] = 0
-    return markers
-
+    return H
 
 def watershed_segmentation(source_image, markers, bg_threshold, debug = False):
 
@@ -159,79 +104,262 @@ def watershed_segmentation(source_image, markers, bg_threshold, debug = False):
 
     return color_map
 
-
-def process_color_regions(color_mask, source_image, distanceThreshold, debug = False):
+def extract_background_markers(mask, debug = False):
     '''
-    color_mask: Color map from watershed algorithm
-    source_image: Original image
+    mask: Binary Image
     '''
-    results = []
-    
-    # Iterate over all the unique colors in the color map
-    for color in np.unique(color_mask):
-        # Skip the background color (color == 0)
-        if color == 0:
-            continue
-        
-        # Create a mask for the current color region
-        mask = np.zeros(color_mask.shape[:2], dtype=np.uint8)
-        # Set all pixels where are not (0, 0 ,0) in the color_mask to 255 in the mask
-        idx = color_mask == color
-        # Get indexes where it's True
-        idx = np.where(idx.all(axis=2))
-        mask[idx] = 255
-        
-        # Extract watershed markers for the current color region
-        markers = extract_watershed_markers(mask, (False, 0.0), debug)
-        
-        # Apply watershed algorithm to the current color region
-        labels = cv2.watershed(source_image, markers)
-        
-        # Append the result for the current color region to the results list
-        results.append(labels)
-    
-    # Return the list of results for all color regions
-    return results
+
+    # Countours aproximation
+    markers = np.zeros(mask.shape, dtype=np.int32)
+    cnts, hierarchy = cv2.findContours(mask.copy(), cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
 
 
-# def segment_nuclei(image_H, image_E, )
+    # Create marker image
+    for i in range(len(cnts)):
+        cv2.drawContours(markers, cnts, i, i, -1)
+    
+    # Convert to u8 and show markers image
+    
+    if (debug):
+        markers_view = np.uint8(markers)
+        cv2.imshow('Markers', markers_view)
+        cv2.waitKey(0)
+
+    return markers
+
+def extract_cell_markers(mask_H, debug = False):
+    '''
+    mask: Grayscale Image
+    '''
+
+    # Otsu
+    ret, mask_H = cv2.threshold(mask_H, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+
+    # Countours aproximation
+    markers = np.zeros(mask_H.shape, dtype=np.int32)
+    cnts, hierarchy = cv2.findContours(mask_H.copy(), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+
+    errors = 0
+    not_round = []
+
+    # Mean area
+    mean_area = np.mean([cv2.contourArea(c) for c in cnts])
+    median_area = np.median([cv2.contourArea(c) for c in cnts])
+
+    # Create marker image
+    for i in range(len(cnts)):
+        try:
+            # Filter out by solidity
+            area = cv2.contourArea(cnts[i])
+            hull = cv2.convexHull(cnts[i])
+            hull_area = cv2.contourArea(hull)
+            solidity = float(area)/hull_area
+
+            # Get roundness
+            perimeter = cv2.arcLength(cnts[i], True)
+            roundness = 4 * np.pi * area / (perimeter * perimeter)
+        
+            # Filter out too large and too small by a deviation of 60-120% of the mean area
+            if (area < mean_area * 0.6 or area > mean_area * 1.2):
+                # if (solidity >= 0.4 and roundness >= 0.4):
+                cv2.drawContours(markers, cnts, i, i, -1)
+                # else:
+                #     not_round.append(i)
+            else:
+                not_round.append(i)
+
+        except:
+            errors += 1
+
+
+    print(f'Errors: {errors}')
+    print(f'Not round: {len(not_round)}')
+    
+    # Convert to u8 and show markers image
+    if (debug):
+        markers_view = np.uint8(markers)
+        cv2.imshow('Markers', markers_view)
+        cv2.waitKey(0)
+
+    return markers
+
+
+# ------------------------------ Ground Truth validation functions ------------------------------ #
+
+def load_gt_regions_from_xml(filename):
+    try:
+        tree = ET.parse(filename)
+        root = tree.getroot()
+        ret_regions = []
+        # Access element Annotations.Annotation.Regions
+        regions = root.find('Annotation').find('Regions')
+        for region in regions.findall('.//Region'):
+            vertices = region.findall('.//Vertex')
+            points = [(int(float(vertex.attrib['X'])), int(float(vertex.attrib['Y']))) for vertex in vertices]
+            ret_regions.append(points)
+
+        return [np.array(region, dtype=np.int32) for region in ret_regions]
+    except Exception as e: 
+        print(e)
+        return None
+
+def get_analysis_data(segmented_image, gt_image, gt_region_info):
+    ### Centroids distance ###
+    gt_centroids = get_centroids_from_contours(gt_region_info)
+    seg_contours, _ = cv2.findContours(segmented_image, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+    seg_centroids = get_centroids_from_contours(seg_contours)
+
+    distances = cdist(gt_centroids, seg_centroids)
+    nearest_centroids_idx = np.argmin(distances, axis=1)
+    avg_centroid_distance = np.mean(distances[np.arange(len(gt_centroids)), nearest_centroids_idx])
+    
+    ### Jaccard index ###
+    # convert ground truth to binary and convert to 1 channel
+    gt_bin = np.zeros((gt_image.shape[0], gt_image.shape[1], 3), dtype=np.uint8)
+    gt_bin[gt_image > 0] = 255
+    gt_bin = cv2.cvtColor(gt_bin, cv2.COLOR_BGR2GRAY)
+    
+    # true positives
+    tp = np.sum((gt_bin > 0) & (segmented_image > 0))
+
+    # false positives
+    fp = np.sum((gt_bin == 0) & (segmented_image > 0))
+
+    # false negatives
+    fn = np.sum((gt_bin > 0) & (segmented_image == 0))
+
+    jaccard_index = tp / (tp + fp + fn) # Union
+
+    ### Dice coefficient ###
+    dice_coefficient = 2 * tp / (2 * tp + fp + fn) # Area total
+
+    return ((seg_centroids, gt_centroids, nearest_centroids_idx, avg_centroid_distance), \
+        jaccard_index, dice_coefficient)
+
+def show_centroids(image, image_gt, seg_centroids, gt_centroids, nearest_centroids, _):
+    image = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
+    for i , nearest_centroid in enumerate(nearest_centroids):
+        # Draw in segmented image
+        cv2.line(image, gt_centroids[i], seg_centroids[nearest_centroid], (0, 255, 0), 2)
+        cv2.circle(image, gt_centroids[i], 2, (0, 0, 255), -1)
+        cv2.circle(image, seg_centroids[nearest_centroid], 2, (255, 0, 0), -1)
+        # Draw in ground truth
+        cv2.line(image_gt, gt_centroids[i], seg_centroids[nearest_centroid], (0, 255, 0), 2)
+        cv2.circle(image_gt, gt_centroids[i], 2, (0, 0, 255), -1)
+        cv2.circle(image_gt, seg_centroids[nearest_centroid], 2, (255, 0, 0), -1)
+    overlay_3channel(0.7, image, image_gt)
+
+def get_centroids_from_contours(contours):
+    centroids = []
+    for contour in contours:
+        M = cv2.moments(contour)
+        if M['m00'] != 0:
+            cx = int(M['m10']/M['m00'])
+            cy = int(M['m01']/M['m00'])
+            centroids.append((cx, cy))
+    return centroids
 
 # ------------------------------ Main ------------------------------ #
 
+def get_stats(segmented, gt_region_info):
+    '''
+    Get mean area and number of regions for segmented image and ground truth
+    '''
+    gt_num_regions = len(gt_region_info)
+    gt_avg_area = np.sum([cv2.contourArea(region) for region in gt_region_info]) / gt_num_regions
+
+    seg_contours, _ = cv2.findContours(segmented, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+    seg_num_regions = len(seg_contours)
+    seg_avg_area = np.sum([cv2.contourArea(region) for region in seg_contours]) / seg_num_regions
+
+    return (seg_avg_area, gt_avg_area, seg_num_regions, gt_num_regions)
+
+
 if __name__ == '__main__':
+    IMAGE_ID = 4
+
     # Cargar imágenes separadas para tintes H y E y el ground truth
+    normalized = io.imread(f'{NORM_PATH}norm_{IMAGE_ID}.png')
     image_H = io.imread(f'{H_PATH}h_{IMAGE_ID}.png')
     image_E = io.imread(f'{E_PATH}e_{IMAGE_ID}.png')
     image_gt = io.imread(f'{GT_PATH}gt_{IMAGE_ID}.png')
 
     gray_H = cv2.cvtColor(image_H, cv2.COLOR_BGR2GRAY)
     gray_E = cv2.cvtColor(image_E, cv2.COLOR_BGR2GRAY)
-    threshold_H, mask_H = cv2.threshold(gray_H, 0, 255, cv2.THRESH_BINARY_INV+cv2.THRESH_OTSU)
-    threshold_E, mask_E = cv2.threshold(gray_E, 0, 255, cv2.THRESH_BINARY_INV+cv2.THRESH_OTSU)
 
-    cells_threshold = 0.08
-    opening_k = (14, 14)
-    closing_k = (5, 5)
+    # No tienes ni idea de lo que me costó hacer que esto funcionase
+    xml_gt = load_gt_regions_from_xml(f'{GT_PATH}gt_{IMAGE_ID}.xml')
+    
 
-    watershed_markers = extract_watershed_markers(fine_tune_morph(mask_H, opening_k, closing_k), (True, cells_threshold), debug=False)
-    bg_watershed_markers = extract_watershed_markers(mask_E, debug=False) # Not make transform?
+    # Leftover from trying to find relation between sigma values and cell size with dist_transform and contourArea
+    # threshold_H, mask_H = cv2.threshold(gray_H, 0, 255, cv2.THRESH_BINARY_INV+cv2.THRESH_OTSU)
+    # mask_H = morph_H_channel(mask_H)
+    # dist_transform = cv2.distanceTransform(mask_H, cv2.DIST_C, 5)
+    # print(np.mean(dist_transform))
 
-    bg_max_marker = bg_watershed_markers.max()
-    max_marker = watershed_markers.max()
+    ### Voronoi-Otsu segmentation ###
+    # Apllies gaussian blur, spot detection (could be done with distance transform, frst), otsu thresholding and voronoi segmentation
+    # frst : fast radial symmetry transform
+    # voronoi segmentation : uses nuclei centroids to segment, then assigns each pixel to the closest centroid
+    input = np.invert(gray_H)
 
-    bg_watershed_markers_indexes = np.nonzero(bg_watershed_markers)
-    watershed_markers_indexes = np.nonzero(watershed_markers)
+    # 7 for larger cells
+    # 3 for smaller cells
+    # Currently no way to infer the adequate size
+    sigma_spot_detection = 6
+
+    sigma_outline = 3
+
+    segmented = nsbatwm.voronoi_otsu_labeling(input, spot_sigma=sigma_spot_detection, outline_sigma=sigma_outline)
+    # Erode to spread cells
+    segmented = cle.erode_labels(segmented, radius=2, relabel_islands=True)
+
+    # Leftover from trying to combine the segmentations from each H and E channel
+    # segmented2 = nsbatwm.voronoi_otsu_labeling(gray_E, spot_sigma=sigma_spot_detection, outline_sigma=sigma_outline)
+    # segmented2 = cle.erode_labels(segmented2, radius=3, relabel_islands=True)
+    # make AND operation in segmentations
+    # segmented = cle.binary_and(segmented, segmented2)
+
+    segmented = np.array(segmented, dtype=np.uint32)
+    segmented_8bit = np.zeros(segmented.shape, dtype=np.uint8)
+    print(np.max(segmented))
+
+    # Compress labels to 8 bit looping through the 8-bit limit (original image surpasses 255 labels)
+    for i in range(np.max(segmented)):
+        if (i == 0):
+            continue
+        new_i = (i % 254) + 1 # If a simple modulo is used, a 0 will eventually be assigned to a label
+        segmented_8bit[segmented == i] = new_i
+
+    ### Get stats ###
+    (centroids_stats, j_index, d_coeff) = get_analysis_data(segmented_8bit, image_gt, xml_gt)
+    print(f'Average centroid distance from ground truth: {"{:.2f}".format(centroids_stats[3])} pixels')
+    print(f'Jaccard index: {"{:.2f}".format(j_index)}') # size
+    print(f'Dice coefficient: {"{:.2f}".format(d_coeff)}') # shape
+
+    avg_area, avg_gt_area, n_cells, gt_n_cells = get_stats(segmented_8bit, xml_gt)
+    print(f'Average cell area: {"{:.2f}".format(avg_area)} pixels')
+
+    print(f'Average cell area ground truth: {"{:.2f}".format(avg_gt_area)} pixels -\
+ deviated by {"{:.2f}".format(((max(avg_area, avg_gt_area) / min(avg_area, avg_gt_area)) - 1)*100)}%')
+
+    print(f'Number of cells: {"{:.2f}".format(n_cells)}')
+
+    print(f'Number of cells ground truth: {"{:.2f}".format(gt_n_cells)} -\
+ deviated by {"{:.2f}".format(((max(n_cells, gt_n_cells) / min(n_cells, gt_n_cells)) - 1)*100)}%')
 
 
-    markers = np.zeros(watershed_markers.shape, dtype=np.int32)
-    markers[bg_watershed_markers_indexes] = bg_watershed_markers[bg_watershed_markers_indexes]
-    markers[watershed_markers_indexes] = watershed_markers[watershed_markers_indexes] + bg_max_marker
+    # Show results
+    segmented_bin = np.zeros(segmented_8bit.shape, dtype=np.uint8)
+    segmented_bin[segmented_8bit > 0] = 255
 
-    # Debug: Only 1 watershed
-    # markers = watershed_markers
-    # bg_max_marker = 0
+    show_centroids(segmented_bin, image_gt, *centroids_stats)
 
-    color_map = watershed_segmentation(image_H, markers, bg_max_marker, False)
-    # color_map = process_color_regions(color_map, image_H, 0.1, True)
-    overlay_3channel(0.7, color_map, image_H)
-    cv2.destroyAllWindows()
+    # color code segmented image
+    color_segmented = segmented_8bit
+    bg_idx = np.where(color_segmented == 0)
+    color_segmented = cv2.cvtColor(color_segmented, cv2.COLOR_GRAY2BGR)
+    color_segmented = cv2.applyColorMap(color_segmented, cv2.COLORMAP_JET)
+    color_segmented[bg_idx] = 0
+    overlay_3channel(0.7, normalized, color_segmented)
+    # plt.show()

@@ -1,4 +1,9 @@
-PySide6
-napari_segment_blobs_and_things_with_membranes
-pyclesperanto_prototype
-pandas
+matplotlib==3.6.3
+napari_segment_blobs_and_things_with_membranes==0.3.3
+numpy==1.22.3
+opencv_python==4.6.0.66
+pandas==1.4.2
+pyclesperanto_prototype==0.22.0
+scikit_image==0.19.3
+scipy==1.8.0
+skimage==0.0

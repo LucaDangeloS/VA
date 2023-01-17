@@ -1,2 +1,12 @@
 frst
 watershed recursivo
+
+Hacer un solape por cada region, utilizando su centroide correspondiente más cercano 
+como criterio para asignar cada region del ground truth a una de la imagen segmentada
+Con esto calcular el Jaccard Index y Dice coeff individual de cada region
+
+Detectar sobresegmentacion y corregir el sigma: Detectar la cantidad de centroides promedia de la imagen segmentada 
+dentro de cada region del ground truth (utilizando la misma correspondencia de regiones que arriba).
+
+Lo contrario para subsegmentacion.
+
