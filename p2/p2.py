@@ -276,7 +276,7 @@ def get_stats(segmented, gt_region_info):
 
 
 if __name__ == '__main__':
-    IMAGE_ID = 4
+    IMAGE_ID = 1
 
     # Cargar imágenes separadas para tintes H y E y el ground truth
     normalized = io.imread(f'{NORM_PATH}norm_{IMAGE_ID}.png')
@@ -305,14 +305,14 @@ if __name__ == '__main__':
 
     # 7 for larger cells
     # 3 for smaller cells
-    # Currently no way to infer the adequate size
-    sigma_spot_detection = 6
+    # Adequate sigma could be infered by using centroids within ground truth region (feedback loop)
+    sigma_spot_detection = 3
 
     sigma_outline = 3
 
     segmented = nsbatwm.voronoi_otsu_labeling(input, spot_sigma=sigma_spot_detection, outline_sigma=sigma_outline)
     # Erode to spread cells
-    segmented = cle.erode_labels(segmented, radius=2, relabel_islands=True)
+    segmented = cle.erode_labels(segmented, radius=sigma_spot_detection//2, relabel_islands=True)
 
     # Leftover from trying to combine the segmentations from each H and E channel
     # segmented2 = nsbatwm.voronoi_otsu_labeling(gray_E, spot_sigma=sigma_spot_detection, outline_sigma=sigma_outline)
@@ -322,7 +322,6 @@ if __name__ == '__main__':
 
     segmented = np.array(segmented, dtype=np.uint32)
     segmented_8bit = np.zeros(segmented.shape, dtype=np.uint8)
-    print(np.max(segmented))
 
     # Compress labels to 8 bit looping through the 8-bit limit (original image surpasses 255 labels)
     for i in range(np.max(segmented)):
@@ -338,15 +337,17 @@ if __name__ == '__main__':
     print(f'Dice coefficient: {"{:.2f}".format(d_coeff)}') # shape
 
     avg_area, avg_gt_area, n_cells, gt_n_cells = get_stats(segmented_8bit, xml_gt)
+    area_deviation = ((max(avg_area, avg_gt_area) / min(avg_area, avg_gt_area)) - 1)*100
+    n_cells_deviation = ((max(n_cells, gt_n_cells) / min(n_cells, gt_n_cells)) - 1)*100
     print(f'Average cell area: {"{:.2f}".format(avg_area)} pixels')
 
     print(f'Average cell area ground truth: {"{:.2f}".format(avg_gt_area)} pixels -\
- deviated by {"{:.2f}".format(((max(avg_area, avg_gt_area) / min(avg_area, avg_gt_area)) - 1)*100)}%')
+ deviated by {"+" if avg_area > avg_gt_area else "-"}{"{:.2f}".format(area_deviation)}%')
 
     print(f'Number of cells: {"{:.2f}".format(n_cells)}')
 
     print(f'Number of cells ground truth: {"{:.2f}".format(gt_n_cells)} -\
- deviated by {"{:.2f}".format(((max(n_cells, gt_n_cells) / min(n_cells, gt_n_cells)) - 1)*100)}%')
+ deviated by {"+" if n_cells > gt_n_cells else "-"}{"{:.2f}".format(n_cells_deviation)}%')
 
 
     # Show results
